@@ -19,7 +19,7 @@ enum class TipoEvento {
 
 // Registro de um evento específico ocorrido em um tick
 typedef struct {
-    int idTarefa;
+    std::string idTarefa;
     TipoEvento tipo;
     std::string detalhe;
 } EventoGantt;
@@ -27,12 +27,12 @@ typedef struct {
 // Estado individual de cada CPU no tick corrente
 struct EstadoCPU {
     int idCpu;                // 0, 1, ..., N-1
-    int idTarefaExecutando;   // ID da tarefa em execução, ou -1 se a CPU estiver Ociosa/Desligada
+    std::string idTarefaExecutando;   // ID da tarefa em execução, ou -1 se a CPU estiver Ociosa/Desligada
 };
 
 // Registro completo do estado de uma tarefa no tick corrente
 struct SnapshotTarefaGUI {
-    int idTarefa;
+    std::string idTarefa;
     EstadoTarefa estado;
     int duracaoRestante;      // Quanto tempo de CPU ainda precisa executar
     int prazoRestante;        // Quantos ticks faltam para o deadline
@@ -47,7 +47,7 @@ struct SnapshotTick {
 };
 
 typedef struct {
-    unsigned int id;           // Identificador único (ex: 1, 2, 3)
+    std::string id;           // Identificador único (ex: AT1, AT2, AT3)
     char cor[8];               // Hexadecimal RGB (ex: "FF0000" para vermelho)
     int ingresso;              // Instante de tempo (tick) de criação
     int duracao;               // Tempo de execução necessário em cada período
@@ -78,9 +78,9 @@ public:
     {
         std::vector<TarefaGUI> tarefasCadastradas(3);
 
-        tarefasCadastradas[0] = { 1, "FF4500", 0, 2, 5, 5, "" , EstadoTarefa::PRONTA };
-        tarefasCadastradas[1] = { 2, "1E90FF", 0, 3, 8, 8, "" , EstadoTarefa::PRONTA };
-        tarefasCadastradas[2] = { 3, "3CB371", 2, 2, 10, 9, "", EstadoTarefa::PRONTA };
+        tarefasCadastradas[0] = { "1", "FF4500", 0, 2, 5, 5, "" , EstadoTarefa::PRONTA, 0 };
+        tarefasCadastradas[1] = { "2", "1E90FF", 0, 3, 8, 8, "" , EstadoTarefa::PRONTA, 0 };
+        tarefasCadastradas[2] = { "3", "3CB371", 2, 2, 10, 9, "", EstadoTarefa::PRONTA, 0 };
 
         return tarefasCadastradas;
     }
@@ -104,11 +104,11 @@ public:
             {
                 int sorteio = ((t / q) + c) % numTarefas;
 
-                int idTarefaExec;
+                std::string idTarefaExec;
                 if (sorteio >= 0)
                     idTarefaExec = tarefasCadastradas[sorteio].id;
                 else
-                    idTarefaExec = -1;
+                    idTarefaExec = "-1";
 
                 EstadoCPU cpuState;
                 cpuState.idCpu = c;
@@ -120,7 +120,7 @@ public:
             // Definição do estado de cada tarefa
             for (int k = 0; k < numTarefas; k++)
             {
-                int idAtual = tarefasCadastradas[k].id;
+                std::string idAtual = tarefasCadastradas[k].id;
 
                 bool emExecucao = false;
                 for (int j = 0; j < maxCPUs; j++)
@@ -152,7 +152,7 @@ public:
                     EventoGantt ev;
                     ev.idTarefa = tarefasCadastradas[k].id;
                     ev.tipo = TipoEvento::INGRESSO;
-                    ev.detalhe = "Tarefa " + std::to_string(ev.idTarefa) + " ingressou no sistema";
+                    ev.detalhe = "Tarefa " + ev.idTarefa + " ingressou no sistema";
 
                     historico[t].eventos.push_back(ev);
                 }

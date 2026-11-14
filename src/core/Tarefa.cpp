@@ -1,11 +1,11 @@
 #include "Tarefa.hpp"
 #include <random>
 
-static int idPronto=0; //usado ao gerar tarefas aleatorias
+int Tarefa::idPronto=0; //usado ao gerar tarefas aleatorias
 
 Tarefa::Tarefa()
 {
-	id=-1;
+	id="-1";
 	duracao=-1;
 	periodo=-1;
 	prazo=-1;
@@ -22,7 +22,7 @@ Tarefa::Tarefa()
 	snapshot.estado=EstadoTarefa::NOVA;
 }
 
-Tarefa::Tarefa(short int id, int duracao, int periodo, int prazo, int ingresso, short int prioridade, std::string cor)
+Tarefa::Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridade, std::string cor)
 {
 	this->id=id;
 	this->duracao=duracao;
@@ -69,7 +69,7 @@ Tarefa::Tarefa(int ingressoMaximo)
 
 	cor=corAleatoria;
 
-	id=idPronto++; //garante ids diferente para todas inicialmente
+	id="AT"+std::to_string(++idPronto); //garante ids diferente para todas inicialmente
 	prioridade=-1; //caso o algoritmo utilize o proprio calcula
 
 	snapshot.quantidadeExecucoes=0;

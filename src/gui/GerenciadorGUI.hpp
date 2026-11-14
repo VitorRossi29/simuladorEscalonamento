@@ -300,7 +300,7 @@ public:
 
 				// Pega as informacoes de verdade aqui e transforma em int antes obviamente
 
-				short int id = static_cast<short int>(stringParaIntSegura(tokens[0], numeroLinha, "id"));
+				std::string id = aparar(tokens[0]);
 				std::string cor = tokens[1];
 				int ingresso = stringParaIntSegura(tokens[2], numeroLinha, "ingresso");
 				int duracao = stringParaIntSegura(tokens[3], numeroLinha, "duracao");

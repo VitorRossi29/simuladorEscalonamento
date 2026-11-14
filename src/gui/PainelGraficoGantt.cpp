@@ -114,7 +114,7 @@ void PainelGraficoGantt::desenharEixoYELinhasBase(ImDrawList* listaDesenhos, ImV
         int posicaoYi = inicio.y + m_margemTopo + (i * m_alturaLinha);
 
         //Nome da tarefa
-        std::string identificadorTarefa = "Tarefa " + std::to_string(tarefasOrdenadas[i].id);
+        std::string identificadorTarefa = "Tarefa " + tarefasOrdenadas[i].id;
         ImVec2 posicaoTexto(inicio.x + 10, posicaoYi + 5);
         listaDesenhos->AddText(posicaoTexto, IM_COL32(255, 255, 255, 255), identificadorTarefa.c_str());
 
@@ -334,7 +334,7 @@ void PainelGraficoGantt::desenharEventosESinais(ImDrawList* listaDesenhos, ImVec
         for (size_t c = 0; c < snap.cpus.size(); c++)
         {
             int idCpu = snap.cpus[c].idCpu;
-            bool executandoAgora = (snap.cpus[c].idTarefaExecutando != -1);
+            bool executandoAgora = (snap.cpus[c].idTarefaExecutando != "-1");
             bool executandoAntes = false;
 
             if (t > 0)
@@ -344,7 +344,7 @@ void PainelGraficoGantt::desenharEventosESinais(ImDrawList* listaDesenhos, ImVec
                 {
                     if (cpuAnt.idCpu == idCpu)
                     {
-                        executandoAntes = (cpuAnt.idTarefaExecutando != -1);
+                        executandoAntes = (cpuAnt.idTarefaExecutando != "-1");
                         break;
                     }
                 }
@@ -528,7 +528,7 @@ void PainelGraficoGantt::desenharExportacaoRaylib(int larguraCanvas, int alturaC
     for (size_t i = 0; i < t_Ord.size(); i++)
     {
         float y = origemY + m_margemTopo + (i * m_alturaLinha);
-        std::string label = "Tarefa " + std::to_string(t_Ord[i].id);
+        std::string label = "Tarefa " + t_Ord[i].id;
         DrawText(label.c_str(), static_cast<int>(origemX + 10.0f), static_cast<int>(y + 5.0f), 16, DARKGRAY);
 
         float xMin = origemX + m_margemEsquerda;
@@ -664,7 +664,7 @@ void PainelGraficoGantt::desenharExportacaoRaylib(int larguraCanvas, int alturaC
         for (size_t c = 0; c < snap.cpus.size(); c++)
         {
             int idCpu = snap.cpus[c].idCpu;
-            bool executandoAgora = (snap.cpus[c].idTarefaExecutando != -1);
+            bool executandoAgora = (snap.cpus[c].idTarefaExecutando != "-1");
             bool executandoAntes = false;
 
             if (t > 0)
@@ -674,7 +674,7 @@ void PainelGraficoGantt::desenharExportacaoRaylib(int larguraCanvas, int alturaC
                 {
                     if (cpuAnt.idCpu == idCpu)
                     {
-                        executandoAntes = (cpuAnt.idTarefaExecutando != -1);
+                        executandoAntes = (cpuAnt.idTarefaExecutando != "-1");
                         break;
                     }
                 }

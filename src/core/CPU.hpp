@@ -8,8 +8,8 @@
 struct Historico
 {
 	int tempo; //tickAtual de tempo
-	std::vector<int> idTarefasPreemptadas; //guarda ids das tarefas que foram preemptadas
-	std::vector<short int> idDeadlinesPerdidas; //guarda ids das tarefas que perderam deadline
+	std::vector<std::string> idTarefasPreemptadas; //guarda ids das tarefas que foram preemptadas
+	std::vector<std::string> idDeadlinesPerdidas; //guarda ids das tarefas que perderam deadline
 	std::vector<SnapshotTarefaMotor> todasTarefas; //guarda os atributos dinamicos de todas as tarefas
 	std::vector<Tarefa> tarefas; //guarda todas as tarefas existentes naquele tick
 	std::vector<Tarefa> tarefasExecutadas; //guarta todas as tarefas que executaram naquele tick

@@ -33,8 +33,10 @@ struct SnapshotTarefaMotor
 class Tarefa
 {
 private:
+	static int idPronto;
+
     //estaticos
-    short int id;
+    std::string id;
     int duracao;
     int periodo;
     int prazo;
@@ -48,7 +50,7 @@ private:
 
 public:
     Tarefa(); //construtora inicia tudo com -1, usado para quando nao houve tarefas para executar
-	Tarefa(short int id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor); //inicia propriamente
+	Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor); //inicia propriamente
 	Tarefa(int valorMaximo); //inicia com valores aleatorios, valorMaximo eh usado para definir o ingresso maximo
     ~Tarefa();
 	void resetaTarefa();
@@ -63,8 +65,8 @@ public:
 	void operator+=(int tempo) { snapshot.tempoEspera+=tempo; }
 
 	//gets e sets
-	short int getId() const { return id; }
-	void setID(short int id) { this->id=id; }
+	std::string getId() const { return id; }
+	void setID(std::string id) { this->id=id; }
 	int getDuracao() const { return duracao; }
 	int getPeriodo() const { return periodo; }
 	int getPrazo() const { return prazo; }

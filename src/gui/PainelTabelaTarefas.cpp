@@ -111,7 +111,7 @@ bool PainelTabelaTarefas::renderizar()
 
 bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
 {
-    int idParaRemover = -1;
+    std::string idParaRemover = "-1";
     bool editouAlgumCampo = false;
 
     // Abre a tabela com 8 colunas
@@ -136,12 +136,11 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
             TarefaGUI& tarefa = (*m_tarefasRef)[i];
 
             // Evita conflito de IDs entre elementos das linhas
-            ImGui::PushID(tarefa.id);
+            ImGui::PushID(tarefa.id.c_str());
 
             // Coluna 0: ID (Texto simples)
             ImGui::TableNextColumn();
-            ImGui::Text("%d", tarefa.id);
-
+            ImGui::Text("%s", tarefa.id.c_str());
             // Coluna 1: Cor Hex (Texto simples)
             ImGui::TableNextColumn();
             ImGui::Text("%s", tarefa.cor);
@@ -217,7 +216,7 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
                     else
                     {
                         // NOVO: Em vez de abrir o Popup Modal, registra o erro diretamente no Console de Logs estático
-                        std::string msgLog = "Tabela - Tarefa " + std::to_string(tarefa.id) + ": Transicao de estado invalida. " + erro;
+                        std::string msgLog = "Tabela - Tarefa " + tarefa.id + ": Transicao de estado invalida. " + erro;
                         GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, msgLog);
                     }
                 }
@@ -238,7 +237,7 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
         ImGui::EndTable();
     }
 
-    if (idParaRemover != -1)
+    if (idParaRemover != "-1")
     {
         // Procura o id para remover
         for (size_t i = 0; i < m_tarefasRef->size(); i++)
@@ -326,7 +325,8 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
 
         //preenche a struct da GUI a partir da tarefa gerada
         TarefaGUI tarefaNova;
-        tarefaNova.id=proximoId(); //usa a sequencia de IDs da GUI
+        //tarefaNova.id=proximoId(); //usa a sequencia de IDs da GUI
+        tarefaNova.id=tarefa.getId();
         tarefaNova.ingresso=tarefa.getIngresso();
         tarefaNova.duracao=tarefa.getDuracao();
         tarefaNova.periodo=tarefa.getPeriodo();
@@ -347,14 +347,14 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
     return false;
 }
 
-int PainelTabelaTarefas::proximoId()
+std::string PainelTabelaTarefas::proximoId()
 {
     if (m_tarefasRef == nullptr || m_tarefasRef->empty())
     {
-        return 1;
+        return "AT1";
     }
 
-    int maiorId=0;
+    std::string maiorId="0";
     for (const auto& tarefa:*m_tarefasRef)
     {
         if (tarefa.id>maiorId)
@@ -363,7 +363,7 @@ int PainelTabelaTarefas::proximoId()
         }
     }
 
-    return maiorId+1;
+    return maiorId+"1";
 }
 
 void PainelTabelaTarefas::resetarFormulario()

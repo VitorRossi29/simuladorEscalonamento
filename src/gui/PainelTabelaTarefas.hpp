@@ -42,7 +42,7 @@ private:
 	//restaura os atributos do formulario para valores padrao apos uma insercao com sucesso
 	void resetarFormulario();
 
-	int proximoId();
+	std::string proximoId();
 
 
 };

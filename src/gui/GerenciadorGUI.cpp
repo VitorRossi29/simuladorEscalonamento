@@ -390,7 +390,7 @@ void GerenciadorGUI::renderizar()
 						for (size_t exe = 0; exe < historico[i].tarefasExecutadas.size(); exe++)
 						{
 							totalSlotsCPU++;
-							if (historico[i].tarefasExecutadas[exe].getId() == -1)
+							if (historico[i].tarefasExecutadas[exe].getId() == "-1")
 							{
 								ticksOciosos++;
 							}
@@ -554,7 +554,7 @@ void GerenciadorGUI::sincronizarComEngine()
 		return;
 
 	// Para guardar o maior ID
-	short int maiorID = 0;
+	std::string maiorID = "0";
 
 	// Conversao das tarefas da Engine para TarefaGUI
 	for (size_t t = 0; t < m_motor->getTarefas().size(); t++)
@@ -562,25 +562,25 @@ void GerenciadorGUI::sincronizarComEngine()
 		Tarefa tReal = m_motor->getTarefas()[t];
 		TarefaGUI tGUI;
 
-		int idAtual = tReal.getId();
+		std::string idAtual = tReal.getId();
 
 		//confere se tem algum id igual
 		for (const auto& jaAdicionada : m_tarefas)
 		{
 			if (jaAdicionada.id == idAtual)
 			{
-				registrarLog(TipoLog::ERRO, "Funcao sincronizarComEngine - Tarefa " + std::to_string(jaAdicionada.id) + ": ID repetido. Ajustado para " + std::to_string(maiorID + 1 ));
-				idAtual = maiorID + 1;
+				registrarLog(TipoLog::ERRO, "Funcao sincronizarComEngine - Tarefa " + jaAdicionada.id + ": ID repetido. Ajustado para " + maiorID + "1" );
+				idAtual = maiorID + "1";
 				break;
 			}
 		}
 
 		tGUI.id = idAtual;
-		// Se o id da tarefa eh o maior ID troca o maiorID pra ser o dela
+		/*// Se o id da tarefa eh o maior ID troca o maiorID pra ser o dela
 		if (tGUI.id > maiorID)
 		{
 			maiorID = tGUI.id;
-		}
+		}*/
 
 		std::string corAtual = tReal.getCor();
 
@@ -830,7 +830,7 @@ void GerenciadorGUI::screenShotAvancada()
 		for (size_t c = 0; c < snap.cpus.size(); c++)
 		{
 			int idCpu = snap.cpus[c].idCpu;
-			bool executandoAgora = (snap.cpus[c].idTarefaExecutando != -1);
+			bool executandoAgora = (snap.cpus[c].idTarefaExecutando != "-1");
 			bool executandoAntes = false;
 
 			if (t > 0)
@@ -840,7 +840,7 @@ void GerenciadorGUI::screenShotAvancada()
 				{
 					if (cpuAnt.idCpu == idCpu)
 					{
-						executandoAntes = (cpuAnt.idTarefaExecutando != -1);
+						executandoAntes = (cpuAnt.idTarefaExecutando != "-1");
 						break;
 					}
 				}
@@ -1168,22 +1168,22 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 {
 	bool teveCorrecao = false;
 
-	int idBase = 1;
+	/*std::string idBase = "1";
 	if (m_tarefas.empty())
 	{
-		idBase = 1;
+		idBase = "1";
 	}
 	else
 	{
-		idBase = m_tarefas.back().id + 1;
+		idBase = m_tarefas.back().id + "1";
 	}
 
 	if (t.id < 0)	// ID NEGATIVO EH PROIBIDO
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": ID negativo. Ajustado para " + std::to_string(idBase));
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": ID negativo. Ajustado para " + std::to_string(idBase));
 		t.id = idBase;
 		teveCorrecao = true;
-	}
+	}*/
 
 	int correcao = 1;
 	for (size_t j = 0; j < correcao; j++)
@@ -1193,8 +1193,8 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 			// Fazemos o primeiro teste para impedir de comparar com si propria
 			if (&t != &m_tarefas.at(i) && t.id == m_tarefas.at(i).id)		// ID REPETIDO EH PROIBIDO
 			{
-				registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": ID repetido. Ajustado para" + std::to_string(m_tarefas.at(i).id + 1));
-				t.id = m_tarefas.at(i).id + 1;
+				registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": ID repetido. Ajustado para" + m_tarefas.at(i).id + "1");
+				t.id = m_tarefas.at(i).id + "1";
 				teveCorrecao = true;
 				correcao++;
 			}
@@ -1203,35 +1203,35 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 
 	if (t.duracao <= 0) // DURACAO NAO POSITIVA EH PROIBIDA
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Duracao invalida (" + std::to_string(t.duracao) + "). Ajustada para 1.");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Duracao invalida (" + std::to_string(t.duracao) + "). Ajustada para 1.");
 		t.duracao = 1;
 		teveCorrecao = true;
 	}
 
 	if (t.periodo == 0) // PERIODO IGUAL A ZERO APENAS NA PARTE 2 DO TRABALHO
 	{
-		registrarLog(TipoLog::AVISO, origem + " - Tarefa " + std::to_string(t.id) + ": Tarefa aperiodica (sera implementada apenas no projeto B) (" + std::to_string(t.periodo) + "). Ajustado para 1.");
+		registrarLog(TipoLog::AVISO, origem + " - Tarefa " + t.id + ": Tarefa aperiodica (sera implementada apenas no projeto B) (" + std::to_string(t.periodo) + "). Ajustado para 1.");
 		t.periodo = 1;
 		teveCorrecao = true;
 	}
 
 	if (t.periodo < 0) // Periodo menor que zero eh erro
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Periodo negativo (" + std::to_string(t.periodo) + "). Ajustado para 1.");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Periodo negativo (" + std::to_string(t.periodo) + "). Ajustado para 1.");
 		t.periodo = 1;
 		teveCorrecao = true;
 	}
 
 	if (t.prazo <= 0)	// Prazo nao positivo nao eh permitido
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Prazo invalido (" + std::to_string(t.prazo) + "). Ajustado para 1.");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Prazo invalido (" + std::to_string(t.prazo) + "). Ajustado para 1.");
 		t.prazo = 1;
 		teveCorrecao = true;
 	}
 
 	if (t.ingresso < 0)	// Ingresso menor que zero nao eh permitido (negativo)
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Ingresso negativo (" + std::to_string(t.ingresso) + "). Ajustado para 0.");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Ingresso negativo (" + std::to_string(t.ingresso) + "). Ajustado para 0.");
 		t.ingresso = 0;
 		teveCorrecao = true;
 	}
@@ -1239,7 +1239,7 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 	// Duracao maior que o Periodo 
 	if (t.duracao > t.periodo)
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Duracao (" + std::to_string(t.duracao) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Duracao ajustada para " + std::to_string(t.periodo) + ".");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Duracao (" + std::to_string(t.duracao) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Duracao ajustada para " + std::to_string(t.periodo) + ".");
 		t.duracao = t.periodo;
 		teveCorrecao = true;
 	}
@@ -1247,7 +1247,7 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 	// Prazo menor que duracao nao eh permitido 
 	if (t.prazo < t.duracao)
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Prazo (" + std::to_string(t.prazo) + ") menor que duracao (" + std::to_string(t.duracao) + "). Ajustados para serem iguais.");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Prazo (" + std::to_string(t.prazo) + ") menor que duracao (" + std::to_string(t.duracao) + "). Ajustados para serem iguais.");
 		t.prazo = t.duracao;
 		teveCorrecao = true;
 	}
@@ -1255,7 +1255,7 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 	// Prazo maior que o Periodo nao pode tambem
 	if (t.prazo > t.periodo)
 	{
-		registrarLog(TipoLog::AVISO, origem + " - Tarefa " + std::to_string(t.id) + ": Prazo (" + std::to_string(t.prazo) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Prazo ajustado para " + std::to_string(t.periodo) + ".");
+		registrarLog(TipoLog::AVISO, origem + " - Tarefa " + t.id + ": Prazo (" + std::to_string(t.prazo) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Prazo ajustado para " + std::to_string(t.periodo) + ".");
 		t.prazo = t.periodo;
 		teveCorrecao = true;
 	}
@@ -1314,7 +1314,7 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 
 	if (corInvalida)
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Formato de cor invalido (" + std::string(t.cor) + "). Redefinida para a cor padrao #FF5733.");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Formato de cor invalido (" + std::string(t.cor) + "). Redefinida para a cor padrao #FF5733.");
 
 		const char* corPadrao = "#FF5733";
 		strncpy(t.cor, corPadrao, sizeof(t.cor) - 1);
@@ -1367,8 +1367,10 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 		// PLANO B caso todas as cores da paleta ja estejam em uso, a gente cria uma cor nova
 		if (novaCorEncontrada.empty())
 		{
+			//gera um hash numerico a partir da string
+			std::size_t stringHash = std::hash<std::string>{}(t.id);
 			// Multiplica o id por um numero e soma a outra pra adquirir uma cor hex baseada no id
-			unsigned int hash = static_cast<unsigned int>(t.id * 1664525 + 1013904223);
+			unsigned int hash = static_cast<unsigned int>(stringHash * 1664525 + 1013904223);
 			char bufferHex[8];
 			// Coloca no formato certo e faz os deslocamentos de bits
 			snprintf(bufferHex, sizeof(bufferHex), "#%02X%02X%02X",
@@ -1376,7 +1378,7 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 			novaCorEncontrada = bufferHex;
 		}
 
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + std::to_string(t.id) + ": Cor repetida (" + corAntiga + "). Redefinida para a cor unica " + novaCorEncontrada + ".");
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Cor repetida (" + corAntiga + "). Redefinida para a cor unica " + novaCorEncontrada + ".");
 
 		strncpy(t.cor, novaCorEncontrada.c_str(), sizeof(t.cor) - 1);
 		t.cor[sizeof(t.cor) - 1] = '\0';
