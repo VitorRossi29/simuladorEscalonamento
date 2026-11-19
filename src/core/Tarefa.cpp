@@ -22,7 +22,7 @@ Tarefa::Tarefa()
 	snapshot.estado=EstadoTarefa::NOVA;
 }
 
-Tarefa::Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridade, std::string cor)
+Tarefa::Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridade, std::string cor, std::vector<int>& insEsporad)
 {
 	this->id=id;
 	this->duracao=duracao;
@@ -31,6 +31,36 @@ Tarefa::Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso
 	this->ingresso=ingresso;
 	this->prioridade=prioridade;
 	this->cor=cor;
+	
+	if (!insEsporad.empty())
+		this->instantesEsporadicos = insEsporad;
+	else
+		this->instantesEsporadicos.clear();
+
+	if (id.substr(2) == "BS")
+	{
+		tipoServidor = "BS";
+		tarefaServidor = true;
+	}
+	else if (id.substr(2) == "PS")
+	{
+		tipoServidor = "PS";
+		tarefaServidor = true;
+	}
+	else if (id.substr(2) == "DS")
+	{
+		tipoServidor = "PS";
+		tarefaServidor = true;
+	}
+	else if (id.substr(2) == "SS")
+	{
+		tipoServidor = "SS";
+		tarefaServidor = true;
+	}
+	else
+	{
+		tarefaServidor = false;
+	}
 
 	snapshot.proximaLiberacao=ingresso;
 	snapshot.proximoDeadline=ingresso+prazo;

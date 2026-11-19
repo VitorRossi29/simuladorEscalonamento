@@ -1037,7 +1037,8 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 					tGUI.prazo,
 					tGUI.ingresso,
 					tGUI.prioridade,
-					tGUI.cor);
+					tGUI.cor
+				);
 
 				tNova.setEstado(tGUI.estado);
 				m_motor->addTarefa(tNova);
@@ -1168,23 +1169,6 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 {
 	bool teveCorrecao = false;
 
-	/*std::string idBase = "1";
-	if (m_tarefas.empty())
-	{
-		idBase = "1";
-	}
-	else
-	{
-		idBase = m_tarefas.back().id + "1";
-	}
-
-	if (t.id < 0)	// ID NEGATIVO EH PROIBIDO
-	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": ID negativo. Ajustado para " + std::to_string(idBase));
-		t.id = idBase;
-		teveCorrecao = true;
-	}*/
-
 	int correcao = 1;
 	for (size_t j = 0; j < correcao; j++)
 	{
@@ -1208,18 +1192,16 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 		teveCorrecao = true;
 	}
 
-	if (t.periodo == 0) // PERIODO IGUAL A ZERO APENAS NA PARTE 2 DO TRABALHO
+	if (t.periodo == 0) // Periodo igual a zero representa aperiodica
 	{
-		registrarLog(TipoLog::AVISO, origem + " - Tarefa " + t.id + ": Tarefa aperiodica (sera implementada apenas no projeto B) (" + std::to_string(t.periodo) + "). Ajustado para 1.");
-		t.periodo = 1;
-		teveCorrecao = true;
+		registrarLog(TipoLog::INFO, origem + " - Tarefa " + t.id + ": Tarefa aperiodica (" + std::to_string(t.periodo) + ").");
+		teveCorrecao = false;
 	}
 
-	if (t.periodo < 0) // Periodo menor que zero eh erro
+	if (t.periodo < 0) // Periodo igual a menos um representa esporadica
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Periodo negativo (" + std::to_string(t.periodo) + "). Ajustado para 1.");
-		t.periodo = 1;
-		teveCorrecao = true;
+		registrarLog(TipoLog::INFO, origem + " - Tarefa " + t.id + ": Tarefa esporadica (" + std::to_string(t.periodo) + ").");
+		teveCorrecao = false;
 	}
 
 	if (t.prazo <= 0)	// Prazo nao positivo nao eh permitido

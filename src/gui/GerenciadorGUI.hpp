@@ -191,13 +191,13 @@ inline int stringParaIntSegura(const std::string& texto, int linhaNum, const std
 }
 
 // Auxiliar para dividir a linha por ponto e virgula
-inline std::vector<std::string> dividirPorPontoEVirgula(const std::string& linha)
+inline std::vector<std::string> dividirPorLimitador(const std::string& linha, const char delimitador)
 {
 	std::vector<std::string> tokens;
 	std::stringstream ss(linha);
 	std::string token;
 
-	while (std::getline(ss, token, ';'))
+	while (std::getline(ss, token, delimitador))
 	{
 		tokens.push_back(aparar(token));
 	}
@@ -252,7 +252,7 @@ public:
 				continue;
 
 			// A gente divide cada linha em varios tokens pra analisar eles separadamente
-			std::vector<std::string> tokens = dividirPorPontoEVirgula(linhaLimpa);
+			std::vector<std::string> tokens = dividirPorLimitador(linhaLimpa, ';');
 
 			if (!tokens.empty() && tokens.back().empty())
 			{
@@ -299,6 +299,7 @@ public:
 				}
 
 				// Pega as informacoes de verdade aqui e transforma em int antes obviamente
+				// exceto o id que eh string kkkkkkkkkkkkkkkkkkkkk
 
 				std::string id = aparar(tokens[0]);
 				std::string cor = tokens[1];
@@ -306,16 +307,48 @@ public:
 				int duracao = stringParaIntSegura(tokens[3], numeroLinha, "duracao");
 				int periodo = stringParaIntSegura(tokens[4], numeroLinha, "periodo");
 
-				if (periodo < 0)
+				int prazo = stringParaIntSegura(tokens[5], numeroLinha, "prazo");
+				
+				std::vector<int> instantesEsporadicos;
+				if (tokens.size() >= 7)
 				{
-					notificarEErro("Linha " + std::to_string(numeroLinha) + ": Periodo invalido (" + std::to_string(periodo) + "). Valores menores que zero sao erros no arquivo.");
+					std::vector<std::string> instantesString = dividirPorLimitador(tokens[6], ',');
+
+					if (!instantesString.empty() && instantesString.back().empty())
+					{
+						instantesString.pop_back();
+					}
+
+					std::vector<std::string>::const_iterator it = instantesString.begin();
+					while (it != instantesString.end())
+					{
+
+						int inster = stringParaIntSegura(*it, numeroLinha, "instantes esporadicos");
+						if (inster < 0)
+							notificarEErro("Linha " + std::to_string(numeroLinha) + ": Instante negativo (" + *it + ").Valores menores que zero sao erros no arquivo.");
+						else
+							instantesEsporadicos.push_back(inster);
+
+						++it;
+					}
+				}
+				std::sort(instantesEsporadicos.begin(), instantesEsporadicos.end());
+				
+				bool tarefaProibida = false;
+				for (int i = 0; i < instantesEsporadicos.size() - 1; i++)
+				{
+					if (instantesEsporadicos[i + 1] - instantesEsporadicos[i] < fabs(periodo))
+					{
+						notificarEErro("Linha " + std::to_string(numeroLinha) + ": Intervalo entre instantes invalidos! (" + std::to_string(instantesEsporadicos[i]) + " e " + std::to_string(instantesEsporadicos[i+1]) + "). Intervalo menor que o minimo determinado pelo periodo. Insercao de tarefa abortada!!");
+						tarefaProibida = true;
+					}
 				}
 
-				int prazo = stringParaIntSegura(tokens[5], numeroLinha, "prazo");
-				std::string listaEventos = (tokens.size() >= 7) ? tokens[6] : "";
-
-				Tarefa tarefa(id, duracao, periodo, prazo, ingresso, 0, cor);
-				configuracao.tarefas.push_back(tarefa);
+				if (!tarefaProibida)
+				{
+					Tarefa tarefa(id, duracao, periodo, prazo, ingresso, 0, cor, instantesEsporadicos);
+					configuracao.tarefas.push_back(tarefa);
+				}
 			}
 		}
 

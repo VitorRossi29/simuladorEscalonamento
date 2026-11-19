@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+#include <vector>
+
 enum class EstadoTarefa
 {
 	NOVA, //estado inicial
@@ -48,9 +50,14 @@ private:
     //dinamicos
 	SnapshotTarefaMotor snapshot;
 
+	bool tarefaServidor;
+	std::string tipoServidor;
+
+	std::vector<int> instantesEsporadicos; // Corrigido: não deve ser referência
+
 public:
     Tarefa(); //construtora inicia tudo com -1, usado para quando nao houve tarefas para executar
-	Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor); //inicia propriamente
+	Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor, std::vector<int>& insEsporad); //inicia propriamente
 	Tarefa(int valorMaximo); //inicia com valores aleatorios, valorMaximo eh usado para definir o ingresso maximo
     ~Tarefa();
 	void resetaTarefa();

@@ -56,6 +56,8 @@ typedef struct {
     std::string lista_eventos; // Reservado para o Projeto B
     EstadoTarefa estado;
     short int prioridade;
+    std::string tipoServidor;
+    bool tarefaServidor;
 } TarefaGUI;
 
 // Define se usará o modelo de escalonamento REAL ou modelo falso MOCK para testes
