@@ -34,64 +34,52 @@ void MotorSimulacao::resetSimulacao()
 //prepara um vetor com as tarefas mais prioritarias prontas para executar, tamanho maximo eh o numero de CPUs
 std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
 {
-	std::vector<Tarefa*> filaProntasPeriodicas;
+	// Tarefas periodicas e servidores -> querem CPU
+	// Tarefas aperiodicas (+ esporadicas) -> querem servidores
+
+	// 1 - Formar a fila de aperiodicas
 	std::vector<Tarefa*> filaProntasAperiodicas;
 
-	// Montagem e ordenacaoda fila de aperiodicas
-
-	//encontra a tarefa com maior prioridade que esteja pronta para executar
 	for (Tarefa& tarefa : tarefas)
 	{
-
 		//muda o estado da tarefa se estiver pronta para executar
-		if (tarefa.getProximaLiberacao() <= tickAtual && tarefa.getTempoRestante() > 0)
+		// Primeiramente deixamos prontas apenas as aperiodicas
+		if (tarefa.getPeriodicidade() != TipoTarefa::PERIODICA && 
+			tarefa.getProximaLiberacao() <= tickAtual && tarefa.getTempoRestante() > 0)
 		{
 			tarefa.setEstado(EstadoTarefa::PRONTA);
-			if (tarefa.getPeriodicidade() == TipoTarefa::PERIODICA)
-				filaProntasPeriodicas.push_back(&tarefa);
-			else
-				filaProntasAperiodicas.push_back(&tarefa);
+			filaProntasAperiodicas.push_back(&tarefa);
 		}
 	}
 
-	//ordena com a funcao de comparacao as tarefas mais prioritarias de forma decrescente com base no algoritmo atual utilizando funcao lambda
+	// Ordenamos a fila de aperiodicas conforme os dois escalonamentos
 	if (algoritmoSelecionado == TipoAlgoritmo::RATE_MONOTONIC)
 	{
-		// Fila das periodicas
-		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
-			{
-				return comparaRM(a, b);
-			});
-
-		// Fila das aperiodicas
 		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
 			{
-				return comparaRM(a, b);
+				return comparaLiberacoes(a, b);
 			});
 	}
-
 	else if (algoritmoSelecionado == TipoAlgoritmo::EARLIEST_DEADLINE_FIRST)
 	{
-		// Fila das periodicas
-		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
 			{
 				return comparaEDF(a, b);
 			});
-
-		// Fila das aperiodicas
-		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
-			{
-				return comparaRM(a, b);
-			});
 	}
 
-	//limita o vetor para retornar apenas a quantidade maxima de CPUs disponiveis
-	if (filaProntasPeriodicas.size() > (quantCPUs))
+	// 2 - Verificar servidores
+
+	for (Tarefa& tarefa : tarefas)
 	{
-		filaProntasPeriodicas.resize(quantCPUs);
-	}
+		if (tarefa.ehServidor())
+		{
+			if (processarEscolhaServidor(&tarefa, !filaProntasAperiodicas.empty()))
+			{
 
-	return filaProntasPeriodicas;
+			}
+		}
+	}
 }
 
 //prepara um vetor com as tarefas mais prioritarias prontas para executar, tamanho maximo eh o numero de CPUs
@@ -158,6 +146,104 @@ std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
 	return filaProntasPeriodicas;
 }
 */
+
+bool MotorSimulacao::processarEscolhaServidor(Tarefa* servidor, bool existeAperiodica)
+{
+	if (tickAtual < servidor->getIngresso())
+	{
+		return false;
+	}
+	
+	switch (servidor->getTipoServidor()) {
+	case TipoServidor::BS :	// BACKGROUND SERVER
+		
+		if (existeAperiodica)
+		{
+			servidor->setEstado(EstadoTarefa::PRONTA);
+			return true;
+		}
+		else
+		{
+			servidor->setEstado(EstadoTarefa::SUSPENSA);
+			return false;
+		}
+		break;
+
+	case TipoServidor::PS :	// POLLING SERVER
+		
+		// Verifica se esse eh o tick em que o servidor ganha um novo periodo
+		// RECARGA !!!
+		if ((tickAtual - servidor->getIngresso()) % servidor->getPeriodo() == 0)
+		{
+			servidor->setCapacidadeAtual(servidor->getDuracao());
+		}
+
+		// Descarta o servidor nesse tick, se nao houver tarefa aperiodica esperando
+		// Ele volta a procurar tarefa no proximo tick em que renovar sua capacidade
+		if (existeAperiodica == false)
+		{
+			servidor->setCapacidadeAtual(0);
+			servidor->setEstado(EstadoTarefa::SUSPENSA);
+			return false;
+		}
+
+		// Agora verifica se ele tem capacidade sobrando para executar tarefas aperiodicas
+		// Se sim retorna verdadeiro!!
+
+		if (servidor->getCapacidadeAtual() > 0)
+		{
+			servidor->setEstado(EstadoTarefa::PRONTA);
+			return true;
+		}
+		else
+		{
+			servidor->setEstado(EstadoTarefa::SUSPENSA);
+			return false;
+		}
+		break;
+
+	case TipoServidor::DS :		// DEFERRABLE SERVER
+		// RECARGA !! (Igual o polling)
+		if ((tickAtual - servidor->getIngresso()) % servidor->getPeriodo() == 0)
+		{
+			servidor->setCapacidadeAtual(servidor->getDuracao());
+		}
+
+		// Em vez de resetar a capacidade se estiver sem aperiodicas, ele mantem a capacidade (wow)
+		if (existeAperiodica && servidor->getCapacidadeAtual() > 0)
+		{
+			servidor->setEstado(EstadoTarefa::PRONTA);
+			return true;
+		}
+		else
+		{
+			servidor->setEstado(EstadoTarefa::SUSPENSA);
+			return false;
+		}
+
+		break;
+	case TipoServidor::SS :			// SPORADIC SERVER
+		
+		// RECARGA FRACIONADA!
+		servidor->aplicarReposicoes(tickAtual);
+
+		if (existeAperiodica && servidor->getCapacidadeAtual() > 0)
+		{
+			servidor->setEstado(EstadoTarefa::PRONTA);
+			return true;
+		}
+		else
+		{
+			servidor->setEstado(EstadoTarefa::SUSPENSA);
+			return false;
+		}
+
+		break;
+	default:
+		// testes
+		break;
+	}
+}
 
 Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPrioridade)
 {
@@ -277,12 +363,11 @@ Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPriori
 			conclusao.idTarefa=tarefa.getId();
 			historicoAtual.eventos.push_back(conclusao);
 
-			if ((tarefa.getPeriodicidade() == TipoTarefa::PERIODICA &&
-				tarefa.getQuantidadeExecucoes()<10) ||
-				(tarefa.getPeriodicidade() == TipoTarefa::ESPORADICA &&
-				tarefa.restaInstantes()))
+			// Tarefas periodicas que nao fizeram 10 execucoes e esporadicas que ainda tem restantes ficam suspensas
+			if ((tarefa.getPeriodicidade() == TipoTarefa::PERIODICA && tarefa.getQuantidadeExecucoes()<10) ||
+				(tarefa.getPeriodicidade() == TipoTarefa::ESPORADICA && tarefa.restaInstantes()))
 			{
-				tarefa.setEstado(EstadoTarefa::SUSPENSA); //fica suspensa ate a chegada do proximo periodo
+				tarefa.setEstado(EstadoTarefa::SUSPENSA); 
 			}
 			else
 			{
@@ -331,7 +416,10 @@ void MotorSimulacao::preparaSimulacaoRM()
 	short int i=tarefas.size();
 	for(Tarefa& tarefa:tarefas)
 	{
-		tarefa.setPrioridade(i--);
+		if (tarefa.getPeriodicidade() == TipoTarefa::PERIODICA)
+			tarefa.setPrioridade(i--);
+		else
+			tarefa.setPrioridade(-1);
 	}
 }
 
@@ -380,7 +468,10 @@ bool MotorSimulacao::verificaEscalabilidade()
 //usado no sort em preparaSimulacaoRM
 bool MotorSimulacao::comparaPeriodo(const Tarefa& a, const Tarefa& b)
 {
-	return a.getPeriodo()<b.getPeriodo();
+	if (a.getPeriodo() > 0 && b.getPeriodo() > 0)
+		return a.getPeriodo() < b.getPeriodo();
+	else
+		return a.getPeriodo() > b.getPeriodo();
 }
 
 void MotorSimulacao::executaTempoReal()
@@ -479,6 +570,16 @@ bool MotorSimulacao::comparaRM(const Tarefa* a, const Tarefa* b)
 
 	//desempate
 	return desempate(a, b);
+}
+
+bool MotorSimulacao::comparaLiberacoes(const Tarefa* a, const Tarefa* b)
+{
+	if (a->getProximaLiberacao() != b->getProximaLiberacao())
+	{
+		return a->getProximaLiberacao() < b->getProximaLiberacao();
+	}
+
+	return false;
 }
 
 //utilizada quando tarefas sao igualmente prioritarias

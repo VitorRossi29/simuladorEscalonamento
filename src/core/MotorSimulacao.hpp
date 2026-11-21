@@ -37,7 +37,11 @@ public:
 
 	std::vector<Tarefa*> achaProxima(int quantCPUs);
 	bool comparaRM(const Tarefa* a, const Tarefa* b); //ordena as tarefas mais prioritarias por menor periodo e trata desempates
+	bool comparaLiberacoes(const Tarefa* a, const Tarefa* b);
 	bool comparaEDF(const Tarefa* a, const Tarefa* b); //ordena as tarefas mais prioritarias por menor deadline e trata desempates
+
+	// Tarefas aperiodicas e servidores
+	bool processarEscolhaServidor(Tarefa* servidor, bool existeAperiodica);
 
 	Historico passoSimulacao(std::vector<Tarefa*> tarefasMaiorPrioridade);
 	void preparaSimulacaoRM(); //inicializa as prioridades estaticas

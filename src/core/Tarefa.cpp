@@ -1,5 +1,6 @@
 #include "Tarefa.hpp"
 #include <random>
+#include <algorithm>
 
 int Tarefa::idPronto=0; //usado ao gerar tarefas aleatorias
 
@@ -108,20 +109,38 @@ void Tarefa::inicializacaoGenerica(std::string id, int duracao, int periodo, int
 		tipoServidor = TipoServidor::NENHUM;
 		tarefaServidor = false;
 	}
-	
-	snapshot.proximaLiberacao = ingresso;
-	snapshot.proximoDeadline = ingresso + prazo;
+
+	if (periodo >= 0)
+	{
+		snapshot.proximaLiberacao = ingresso;
+		snapshot.proximoDeadline = ingresso + prazo;
+	}
+	else
+	{
+		if (!instantesEsporadicos.empty())
+		{
+			snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
+			snapshot.indiceEventoEsporadico = 1;
+		}
+		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
+	}
+
 	snapshot.quantidadeExecucoes = 0;
 	snapshot.deadlinesPerdidas = 0;
 	snapshot.tempoEspera = 0;
 	snapshot.tempoRestante = duracao;
 	snapshot.estado = EstadoTarefa::NOVA;
 
+	// Servidores
+
 	snapshot.capacidadeAtual = duracao;
 	snapshot.idTarefaAtendida = "";	
 	snapshot.reposicoesAgendadas.clear();
 
-	snapshot.indiceEventoEsporadico = 0;
+	// Servidores Esporadicos SS
+
+	snapshot.inicioIntervaloAtivo = -1; // -1 indica que nenhum intervalo esta aberto no momento
+	snapshot.consumoIntervaloAtual = 0; // acumula quantos ticks o SS gastou neste intervalo
 }
 
 Tarefa::~Tarefa()
@@ -143,12 +162,17 @@ void Tarefa::resetaTarefa()
 	{
 		snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
 		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
+		
+		if (!instantesEsporadicos.empty())
+			snapshot.indiceEventoEsporadico = 1;
 	}
 	snapshot.deadlinesPerdidas=0;
 	snapshot.tempoEspera=0;
 	snapshot.quantidadeExecucoes=0;
 
-	snapshot.indiceEventoEsporadico = 0;
+	// Questoes de servidores esporadicos
+	snapshot.inicioIntervaloAtivo = -1;
+	snapshot.consumoIntervaloAtual = 0;
 
 	// Questoes pertinentes a tarefas aperiodicas
 	snapshot.capacidadeAtual = duracao;
@@ -233,5 +257,30 @@ bool Tarefa::restaInstantes()
 		return true;
 	else
 		return false;
+}
+
+// Usa as reposicoes usadas
+void Tarefa::aplicarReposicoes(int tickAtual)
+{
+	for (auto it = snapshot.reposicoesAgendadas.begin(); it != snapshot.reposicoesAgendadas.end(); )
+	{
+		// it->first  = instante agendado para a reposicao
+		// it->second = quantidade de ticks consumidos naquele intervalo
+		if (tickAtual >= it->first)
+		{
+			snapshot.capacidadeAtual = std::min(duracao, snapshot.capacidadeAtual + it->second);
+			it = snapshot.reposicoesAgendadas.erase(it); // remove e ja avanca para o proximo
+		}
+		else
+		{
+			++it; // ainda nao chegou a hora, apenas avanca
+		}
+	}
+}
+
+// Adiciona uma nova reposicao no vetor de reposicoes
+void Tarefa::agendarReposicao(int instante, int quantidade)
+{
+	snapshot.reposicoesAgendadas.emplace_back(instante, quantidade);
 }
 
