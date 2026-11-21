@@ -60,7 +60,8 @@ PainelTabelaTarefas::PainelTabelaTarefas(std::vector<TarefaGUI>* tarefas,
     m_novoIngresso(0),
     m_novaDuracao(1),
     m_novoPeriodo(1),
-    m_novoPrazo(1)
+    m_novoPrazo(1),
+    m_instantesCHAR("1,2,3")
 {
     m_novaCorBuffer[0] = '\0';
 }
@@ -162,6 +163,8 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
             ImGui::SetNextItemWidth(-1);
             if (ImGui::InputInt("##periodo", &tarefa.periodo, 0))
                 editouAlgumCampo = true;
+            if (tarefa.periodo < 0)
+                tarefa.periodo = 1;
 
             // Coluna 5: Prazo (D)
             ImGui::TableNextColumn();
@@ -280,6 +283,15 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
     ImGui::SetNextItemWidth(80.0f);
     ImGui::InputInt("Prazo", &m_novoPrazo);
 
+    // Se a tarefa a ser adicionada for esporadica
+    if (m_novoPeriodo < 0)
+    {
+        ImGui::Text("Insira os instantes como inteiros separados por virgulas.");
+        ImGui::SetNextItemWidth(80.0f);
+        ImGui::InputText("Instantes", m_instantesCHAR, 500);
+        m_instantesEsporadicos = m_instantesCHAR;
+    }
+
     if (ImGui::Button("+ Adicionar Tarefa"))
     {
         TarefaGUI tarefaNova;
@@ -295,6 +307,54 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
         tarefaNova.prazo = m_novoPrazo;
         tarefaNova.lista_eventos = ""; //String que sera usada no projeto B
         tarefaNova.estado = EstadoTarefa::PRONTA; // Estado inicial padrao
+
+        // Tipo da tarefa
+        if (m_novoPeriodo > 0)
+        {
+            tarefaNova.periodicidade = TipoTarefa::PERIODICA;
+        }
+        else if (m_novoPeriodo < 0)
+        {
+            tarefaNova.periodicidade = TipoTarefa::ESPORADICA;
+        }
+        else
+        {
+            tarefaNova.periodicidade = TipoTarefa::APERIODICA;
+        }
+
+        // Tipos possiveis de servidor
+        if (tarefaNova.id.substr(0, 2) == "BS")
+        {
+            tarefaNova.tipoServidor = TipoServidor::BS;
+            tarefaNova.tarefaServidor = true;
+        }
+        else if (tarefaNova.id.substr(0, 2) == "PS")
+        {
+            tarefaNova.tipoServidor = TipoServidor::PS;
+            tarefaNova.tarefaServidor = true;
+        }
+        else if (tarefaNova.id.substr(0, 2) == "DS")
+        {
+            tarefaNova.tipoServidor = TipoServidor::DS;
+            tarefaNova.tarefaServidor = true;
+        }
+        else if (tarefaNova.id.substr(0, 2) == "SS")
+        {
+            tarefaNova.tipoServidor = TipoServidor::SS;
+            tarefaNova.tarefaServidor = true;
+        }
+        else
+        {
+            tarefaNova.tipoServidor = TipoServidor::NENHUM;
+            tarefaNova.tarefaServidor = false;
+        }
+        
+        // Instantes para tarefas Esporadicas
+        
+        if (tarefaNova.periodicidade == TipoTarefa::ESPORADICA)
+            tarefaNova.stringInstantes = m_instantesCHAR;
+        else
+            tarefaNova.stringInstantes = "";
 
         m_tarefasRef->push_back(tarefaNova);
 

@@ -988,16 +988,37 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 		{
 			const TarefaGUI& tGUI = m_tarefas[i];
 			std::string corStringue = tGUI.cor;
-			Tarefa tReal(tGUI.id,
-				tGUI.duracao,
-				tGUI.periodo,
-				tGUI.prazo,
-				tGUI.ingresso,
-				tGUI.prioridade,
-				corStringue);
+			
+			if (tGUI.periodo != 0)
+			{
+				Tarefa tReal(tGUI.id,
+					tGUI.duracao,
+					tGUI.periodo,
+					tGUI.prazo,
+					tGUI.ingresso,
+					tGUI.prioridade,
+					corStringue);
 
-			tReal.setEstado(tGUI.estado);
-			m_motor->addTarefa(tReal);
+				tReal.setEstado(tGUI.estado);
+				m_motor->addTarefa(tReal);
+			}
+			else
+			{
+				Leitor leitor;
+				std::vector<int> instantesEsporadicos = leitor.criarVetorInstantes(tGUI.stringInstantes, tGUI.id);
+				
+				Tarefa tReal(tGUI.id,
+					tGUI.duracao,
+					tGUI.periodo,
+					tGUI.prazo,
+					tGUI.ingresso,
+					tGUI.prioridade,
+					corStringue,
+					instantesEsporadicos);
+
+				tReal.setEstado(tGUI.estado);
+				m_motor->addTarefa(tReal);
+			}			
 		}
 	}
 	else // SE ESTIVER NO MEIO DA SIMULACAO: So repassa os parametros que foram alterados
@@ -1031,17 +1052,37 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 			// Se for uma tarefa nova, adiciona ela na simulacao
 			if (!encontrada)
 			{
-				Tarefa tNova(tGUI.id,
-					tGUI.duracao,
-					tGUI.periodo,
-					tGUI.prazo,
-					tGUI.ingresso,
-					tGUI.prioridade,
-					tGUI.cor
-				);
+				if (tGUI.periodo != 0)
+				{
+					Tarefa tNova(tGUI.id,
+						tGUI.duracao,
+						tGUI.periodo,
+						tGUI.prazo,
+						tGUI.ingresso,
+						tGUI.prioridade,
+						tGUI.cor
+					);
 
-				tNova.setEstado(tGUI.estado);
-				m_motor->addTarefa(tNova);
+					tNova.setEstado(tGUI.estado);
+					m_motor->addTarefa(tNova);
+				}
+				else
+				{
+					Leitor leitor;
+					std::vector<int> instantesEsporadicos = leitor.criarVetorInstantes(tGUI.stringInstantes, tGUI.id);
+
+					Tarefa tNova(tGUI.id,
+						tGUI.duracao,
+						tGUI.periodo,
+						tGUI.prazo,
+						tGUI.ingresso,
+						tGUI.prioridade,
+						tGUI.cor,
+						instantesEsporadicos);
+
+					tNova.setEstado(tGUI.estado);
+					m_motor->addTarefa(tNova);
+				}				
 			}
 		}
 

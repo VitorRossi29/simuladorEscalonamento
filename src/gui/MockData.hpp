@@ -7,6 +7,8 @@
 
 // Declaração antecipada (Forward Declaration) para resolver dependências circulares
 enum class EstadoTarefa;
+enum class TipoTarefa;
+enum class TipoServidor;
 
 // Tipos de eventos visuais marcados na linha do tempo
 enum class TipoEvento {
@@ -56,8 +58,11 @@ typedef struct {
     std::string lista_eventos; // Reservado para o Projeto B
     EstadoTarefa estado;
     short int prioridade;
-    std::string tipoServidor;
+                                // INFORMACOES PROJETO B
+    TipoTarefa periodicidade;
     bool tarefaServidor;
+    TipoServidor tipoServidor;    
+    std::string stringInstantes;
 } TarefaGUI;
 
 // Define se usará o modelo de escalonamento REAL ou modelo falso MOCK para testes

@@ -34,23 +34,101 @@ void MotorSimulacao::resetSimulacao()
 //prepara um vetor com as tarefas mais prioritarias prontas para executar, tamanho maximo eh o numero de CPUs
 std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
 {
-	std::vector<Tarefa*> tarefasProntas;
+	std::vector<Tarefa*> filaProntasPeriodicas;
+	std::vector<Tarefa*> filaProntasAperiodicas;
+
+	// Montagem e ordenacaoda fila de aperiodicas
+
+	//encontra a tarefa com maior prioridade que esteja pronta para executar
+	for (Tarefa& tarefa : tarefas)
+	{
+
+		//muda o estado da tarefa se estiver pronta para executar
+		if (tarefa.getProximaLiberacao() <= tickAtual && tarefa.getTempoRestante() > 0)
+		{
+			tarefa.setEstado(EstadoTarefa::PRONTA);
+			if (tarefa.getPeriodicidade() == TipoTarefa::PERIODICA)
+				filaProntasPeriodicas.push_back(&tarefa);
+			else
+				filaProntasAperiodicas.push_back(&tarefa);
+		}
+	}
+
+	//ordena com a funcao de comparacao as tarefas mais prioritarias de forma decrescente com base no algoritmo atual utilizando funcao lambda
+	if (algoritmoSelecionado == TipoAlgoritmo::RATE_MONOTONIC)
+	{
+		// Fila das periodicas
+		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+			{
+				return comparaRM(a, b);
+			});
+
+		// Fila das aperiodicas
+		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+			{
+				return comparaRM(a, b);
+			});
+	}
+
+	else if (algoritmoSelecionado == TipoAlgoritmo::EARLIEST_DEADLINE_FIRST)
+	{
+		// Fila das periodicas
+		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+			{
+				return comparaEDF(a, b);
+			});
+
+		// Fila das aperiodicas
+		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+			{
+				return comparaRM(a, b);
+			});
+	}
+
+	//limita o vetor para retornar apenas a quantidade maxima de CPUs disponiveis
+	if (filaProntasPeriodicas.size() > (quantCPUs))
+	{
+		filaProntasPeriodicas.resize(quantCPUs);
+	}
+
+	return filaProntasPeriodicas;
+}
+
+//prepara um vetor com as tarefas mais prioritarias prontas para executar, tamanho maximo eh o numero de CPUs
+/*
+std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
+{
+	std::vector<Tarefa*> filaProntasPeriodicas;
+	std::vector<Tarefa*> filaProntasAperiodicas;
+
+	// Montagem e ordenacaoda fila de aperiodicas
 
 	//encontra a tarefa com maior prioridade que esteja pronta para executar
 	for (Tarefa& tarefa:tarefas)
 	{
+
 		//muda o estado da tarefa se estiver pronta para executar
-		if (tarefa.getProximaLiberacao()<=tickAtual && tarefa.getTempoRestante()>0)
+		if (tarefa.getProximaLiberacao() <= tickAtual && tarefa.getTempoRestante() > 0)
 		{
 			tarefa.setEstado(EstadoTarefa::PRONTA);
-			tarefasProntas.push_back(&tarefa);
+			if(tarefa.getPeriodicidade() == TipoTarefa::PERIODICA)
+				filaProntasPeriodicas.push_back(&tarefa);
+			else
+				filaProntasAperiodicas.push_back(&tarefa);
 		}
 	}
 
 	//ordena com a funcao de comparacao as tarefas mais prioritarias de forma decrescente com base no algoritmo atual utilizando funcao lambda
 	if(algoritmoSelecionado==TipoAlgoritmo::RATE_MONOTONIC)
 	{
-		std::sort(tarefasProntas.begin(), tarefasProntas.end(), [this](const Tarefa* a, const Tarefa* b) 
+		// Fila das periodicas
+		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+		{
+			return comparaRM(a, b);
+		});
+
+		// Fila das aperiodicas
+		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
 		{
 			return comparaRM(a, b);
 		});
@@ -58,20 +136,28 @@ std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
 
 	else if(algoritmoSelecionado==TipoAlgoritmo::EARLIEST_DEADLINE_FIRST)
 	{
-		std::sort(tarefasProntas.begin(), tarefasProntas.end(), [this](const Tarefa* a, const Tarefa* b) 
+		// Fila das periodicas
+		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
 		{
 			return comparaEDF(a, b);
+		});
+
+		// Fila das aperiodicas
+		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
+		{
+			return comparaRM(a, b);
 		});
 	}
 
 	//limita o vetor para retornar apenas a quantidade maxima de CPUs disponiveis
-	if (tarefasProntas.size()>(quantCPUs))
+	if (filaProntasPeriodicas.size()>(quantCPUs))
 	{
-		tarefasProntas.resize(quantCPUs);
+		filaProntasPeriodicas.resize(quantCPUs);
 	}
 
-	return tarefasProntas;
+	return filaProntasPeriodicas;
 }
+*/
 
 Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPrioridade)
 {
@@ -191,7 +277,10 @@ Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPriori
 			conclusao.idTarefa=tarefa.getId();
 			historicoAtual.eventos.push_back(conclusao);
 
-			if (tarefa.getQuantidadeExecucoes()<10)
+			if ((tarefa.getPeriodicidade() == TipoTarefa::PERIODICA &&
+				tarefa.getQuantidadeExecucoes()<10) ||
+				(tarefa.getPeriodicidade() == TipoTarefa::ESPORADICA &&
+				tarefa.restaInstantes()))
 			{
 				tarefa.setEstado(EstadoTarefa::SUSPENSA); //fica suspensa ate a chegada do proximo periodo
 			}

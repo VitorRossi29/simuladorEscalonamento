@@ -359,4 +359,29 @@ public:
 
 		return configuracao;
 	}
+
+	std::vector<int> criarVetorInstantes(std::string instantesString, std::string idTarefa)
+	{
+		std::vector<std::string> vetorEntrada = dividirPorLimitador(instantesString, ',');
+		std::vector<int> vetorSaida;
+
+		if (!vetorEntrada.empty() && vetorEntrada.back().empty())
+		{
+			vetorEntrada.pop_back();
+		}
+
+		std::vector<std::string>::const_iterator it = vetorEntrada.begin();
+		while (it != vetorEntrada.end())
+		{
+			int inster = stringParaIntSegura(*it, -1, "instantes esporadicos");
+			if (inster < 0)
+				notificarEErro("Tarefa " + idTarefa + ": Instante (" + std::to_string(inster) + ") nao pode ser negativo. Instante nao adicionado");
+			else
+				vetorSaida.push_back(inster);
+
+			++it;
+		}
+		
+		return vetorSaida;
+	}
 };

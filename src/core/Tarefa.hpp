@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
-
-#include <vector>
+#include <queue>
+#include <utility>
 
 enum class EstadoTarefa
 {
@@ -11,6 +11,22 @@ enum class EstadoTarefa
     SUSPENSA, //quando a tarefa nao esta disponivel ou seja nao teve o ingresso ou a proxima liberacao ainda
     DEADLINE_PERDIDA, //estado temporario para tratar de quando passa do prazo
 	TERMINADA
+};
+
+enum class TipoTarefa
+{
+	PERIODICA,
+	APERIODICA,
+	ESPORADICA
+};
+
+enum class TipoServidor
+{
+	NENHUM,
+	BS,
+	PS,
+	DS,
+	SS
 };
 
 enum class TipoAlgoritmo
@@ -30,6 +46,16 @@ struct SnapshotTarefaMotor
 	EstadoTarefa estado;
 	int quantidadeExecucoes; //usado para controlar quando alcanca 10 execucoes e termina
 	int ultimaCPUExecutada; //id da ultima CPU pra ver se foi preemptada 
+
+	// Informacoes pertinentes aos servidores
+
+	int capacidadeAtual;
+	std::string idTarefaAtendida;
+	std::vector<std::pair<int, int>> reposicoesAgendadas;
+
+	// Informacoes para tarefas aperiodicas
+
+	int indiceEventoEsporadico;
 };
 
 class Tarefa
@@ -47,23 +73,34 @@ private:
 	std::string cor;
 	int numAleatorio=0; //usado no desempate
 
+	bool tarefaServidor;
+	TipoServidor tipoServidor;
+
+	TipoTarefa periodicidade;
+
+	std::vector<int> instantesEsporadicos; // Não deve ser referência
+
     //dinamicos
 	SnapshotTarefaMotor snapshot;
 
-	bool tarefaServidor;
-	std::string tipoServidor;
-
-	std::vector<int> instantesEsporadicos; // Corrigido: não deve ser referência
-
 public:
     Tarefa(); //construtora inicia tudo com -1, usado para quando nao houve tarefas para executar
-	Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor, std::vector<int>& insEsporad); //inicia propriamente
+	// Tarefa periodica e aperiodica
+	Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor); 
+	// Tarefa esporadica
+	Tarefa(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor, std::vector<int>& insEsporad); 
 	Tarefa(int valorMaximo); //inicia com valores aleatorios, valorMaximo eh usado para definir o ingresso maximo
-    ~Tarefa();
+    
+	void inicializacaoGenerica(std::string id, int duracao, int periodo, int prazo, int ingresso, short int prioridadeEstatica, std::string cor);
+	
+	~Tarefa();
 	void resetaTarefa();
 	void preparaProximaExecucao(int tickAtual);
 	void geraNumeroAleatorio();
 	void resetaCor();
+
+	// Funcao que acessa os instantes esporadicos (Importante!!)
+	int getProximoInstanteEsporadico();
 
 	//sobrecargas para modificar facilmente
 	void operator--(int) { snapshot.tempoRestante--; }
@@ -94,7 +131,12 @@ public:
 	void setEstado(EstadoTarefa estado) { snapshot.estado=estado; }
 	void setIngresso(int ing) { ingresso=ing; }
 	void setDuracao(int dura) { duracao=dura; }
-	void setPeriodo(int per) { periodo=per; }
+
+	// Set mais importante
+	void setPeriodo(int per);
+	TipoTarefa getPeriodicidade() { return periodicidade; }
+	bool restaInstantes();
+
 	void setPrazo(int praz) { prazo=praz; }
 	int getNumAleatorio() const { return numAleatorio; }
 };

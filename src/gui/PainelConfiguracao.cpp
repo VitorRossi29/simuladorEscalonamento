@@ -57,12 +57,12 @@ bool PainelConfiguracao::renderizar()
 		m_algoritmo = "EDF";
 		alterado = true;
 	}
-	ImGui::SameLine();
+	/*ImGui::SameLine();
 	if (ImGui::RadioButton("Outro", &selecaoAlgoritmo, 2))
 	{
 		m_algoritmo = "Outro";
 		alterado = true;
-	}
+	}*/
 
 	ImGui::Separator();
 

@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 #include "MockData.hpp"
 
 //Classe responsavel por desenhar a tabela de tarefas cadastradas
@@ -21,6 +22,8 @@ private:
 	int m_novoPeriodo;
 	int m_novoPrazo;
 	char m_novaCorBuffer[8];
+	std::string m_instantesEsporadicos;
+	char m_instantesCHAR[500];
 
 public:
 
