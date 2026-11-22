@@ -250,21 +250,30 @@ void GerenciadorGUI::renderizar()
 
 		if (m_exibirTabela)
 		{
+			std::vector<TarefaGUI> backupTarefas = m_tarefas;
+
 			if (m_painelTabela.renderizar())	// Se for true houve alteracao em uma tarefa pelo menos
 			{
 				// Envia os dados alterados na GUI para o motor antes de recalcular
-
-				if (m_tickAtual == 0)
+				try 
 				{
-					// Se estive no inicio recalcula tudo, nao tem problema
-					atualizarTarefasNaEngine();
-					recalcularSimulacao();
+					if (m_tickAtual == 0)
+					{
+						// Se estive no inicio recalcula tudo, nao tem problema
+						atualizarTarefasNaEngine();
+						recalcularSimulacao();
+					}
+					else
+					{
+						// Se estiver no meio da simulacao
+						// Recalcula apenas daquele momento em diante
+						reescalonarAPartirDoTickAtual();
+					}
 				}
-				else
+				catch (const std::exception&)
 				{
-					// Se estiver no meio da simulacao
-					// Recalcula apenas daquele momento em diante
-					reescalonarAPartirDoTickAtual();
+					// Restaura a tabela para o estado valido anterior (o erro ja foi registrado no Log)
+					m_tarefas = backupTarefas;
 				}
 			}
 		}
@@ -411,6 +420,7 @@ void GerenciadorGUI::renderizar()
 	}
 }
 
+// Carrega o arquivo colocado pelo usuario no PainelConfiguracao
 void GerenciadorGUI::carregarArquivoEncontrado()
 {
 	// Try catch pra impedir que um erro de leitura estrague tudo
@@ -474,6 +484,13 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 			tGUI.ingresso = t.getIngresso();
 			tGUI.prioridade = t.getPrioridade();
 
+			// Novas informacoes pertinentes ao projeto B
+
+			tGUI.periodicidade = t.getPeriodicidade();
+			tGUI.tipoServidor = t.getTipoServidor();
+			tGUI.tarefaServidor = t.ehServidor();
+			tGUI.stringInstantes = t.getInstantesEsporadicosString();
+
 			std::string corValida = t.getCor();
 
 			// Se a cor do arquivo for invalida coloca uma qualquer da paleta
@@ -489,24 +506,33 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 			m_tarefas.push_back(tGUI);
 		}
 
+
+
 		// Prepara os parametros no motor
 		m_tickAtual = 0;
 		m_motor->setAlgoritmo(config.algoritmo);
 		m_motor->setQuantidadeCPUs(m_quantidadeCPUs);
 		m_motor->setQuantum(m_quantum);
 
-		// Chama atualizarTarefasNaEngine para o validarTarefas() garantir que as tarefas estao boas
-		// e repassar os dados de m_tarefas para o motor antes de simular
-		atualizarTarefasNaEngine();
+		if (!m_motor->verificaEscalabilidade(config.tarefas))
+		{
+			notificarEErro("O conjunto de tarefas do arquivo '" + caminhoArquivo + "' nao eh escalonavel.");
+		}
+		else
+		{
+			// Chama atualizarTarefasNaEngine para o validarTarefas() garantir que as tarefas estao boas
+			// e repassar os dados de m_tarefas para o motor antes de simular
+			atualizarTarefasNaEngine();
 
-		// Reinicio da simulacao
-		m_motor->resetSimulacao();
-		m_motor->executaTempoReal();
+			// Reinicio da simulacao
+			m_motor->resetSimulacao();
+			m_motor->executaTempoReal();
 
-		sincronizarComEngine();
+			sincronizarComEngine();
 
-		// Registra sucesso no console de logs
-		registrarLog(TipoLog::INFO, "Arquivo '" + caminhoArquivo + "' carregado com sucesso (" + std::to_string(m_tarefas.size()) + " tarefas).");
+			// Registra sucesso no console de logs
+			registrarLog(TipoLog::INFO, "Arquivo '" + caminhoArquivo + "' carregado com sucesso (" + std::to_string(m_tarefas.size()) + " tarefas).");
+		}
 	}
 	catch (const std::exception& e)
 	{
@@ -576,11 +602,6 @@ void GerenciadorGUI::sincronizarComEngine()
 		}
 
 		tGUI.id = idAtual;
-		/*// Se o id da tarefa eh o maior ID troca o maiorID pra ser o dela
-		if (tGUI.id > maiorID)
-		{
-			maiorID = tGUI.id;
-		}*/
 
 		std::string corAtual = tReal.getCor();
 
@@ -609,6 +630,13 @@ void GerenciadorGUI::sincronizarComEngine()
 		tGUI.periodo = tReal.getPeriodo();
 		tGUI.prazo = tReal.getPrazo();
 		tGUI.ingresso = tReal.getIngresso();
+
+		// Novas informacoes do projeto B
+
+		tGUI.periodicidade = tReal.getPeriodicidade();
+		tGUI.tipoServidor = tReal.getTipoServidor();
+		tGUI.tarefaServidor = tReal.ehServidor();
+		tGUI.stringInstantes = tReal.getInstantesEsporadicosString();
 
 		strncpy(tGUI.cor, tReal.getCor().c_str(), sizeof(tGUI.cor) - 1);
 		tGUI.cor[sizeof(tGUI.cor) - 1] = '\0';
@@ -980,16 +1008,18 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 		validarTarefa(m_tarefas[i], "Simulacao");
 	}
 
-	if (m_tickAtual == 0) // SE NAO TIVER COMECADO A SIMULACAO LIMPA O VETOR E REINICIA TUDO
-	{
-		m_motor->limparTarefas();
+	std::vector<Tarefa> candidatas;
 
+
+	// Monta o conjunto de tarefas candidatas antes de alterar as tarefas do motor
+	if (m_tickAtual == 0) // SE NAO TIVER COMECADO A SIMULACAO, REINICIA TUDO
+	{
 		for (size_t i = 0; i < m_tarefas.size(); i++)
 		{
 			const TarefaGUI& tGUI = m_tarefas[i];
 			std::string corStringue = tGUI.cor;
 			
-			if (tGUI.periodo != 0)
+			if (tGUI.periodo >= 0)
 			{
 				Tarefa tReal(tGUI.id,
 					tGUI.duracao,
@@ -1000,7 +1030,7 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 					corStringue);
 
 				tReal.setEstado(tGUI.estado);
-				m_motor->addTarefa(tReal);
+				candidatas.push_back(tReal);
 			}
 			else
 			{
@@ -1017,13 +1047,13 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 					instantesEsporadicos);
 
 				tReal.setEstado(tGUI.estado);
-				m_motor->addTarefa(tReal);
+				candidatas.push_back(tReal);
 			}			
 		}
 	}
-	else // SE ESTIVER NO MEIO DA SIMULACAO: So repassa os parametros que foram alterados
+	else // SE ESTIVER NO MEIO DA SIMULACAO: Copia o estado atual do motor
 	{
-		auto& tarefasMotor = const_cast<std::vector<Tarefa>&>(m_motor->getTarefas());
+		candidatas = m_motor->getTarefas();
 
 		// Atualiza tarefas existentes ou insere novas
 		for (size_t i = 0; i < m_tarefas.size(); i++)
@@ -1032,19 +1062,19 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 			bool encontrada = false;
 
 			// Procura a tarefa pra saber se eh pra editar apenas
-			for (size_t j = 0; j < tarefasMotor.size(); j++)
+			for (size_t j = 0; j < candidatas.size(); j++)
 			{
-				if (tarefasMotor[j].getId() == tGUI.id)
+				if (candidatas[j].getId() == tGUI.id)
 				{
 					encontrada = true;
 
 					// Atualiza todos os parametros alterados na tabela
-					tarefasMotor[j].setIngresso(tGUI.ingresso);
-					tarefasMotor[j].setDuracao(tGUI.duracao);
-					tarefasMotor[j].setPeriodo(tGUI.periodo);
-					tarefasMotor[j].setPrazo(tGUI.prazo);
-					tarefasMotor[j].setEstado(tGUI.estado);
-					tarefasMotor[j].setCor(tGUI.cor);
+					candidatas[j].setIngresso(tGUI.ingresso);
+					candidatas[j].setDuracao(tGUI.duracao);
+					candidatas[j].setPeriodo(tGUI.periodo);
+					candidatas[j].setPrazo(tGUI.prazo);
+					candidatas[j].setEstado(tGUI.estado);
+					candidatas[j].setCor(tGUI.cor);
 					break;
 				}
 			}
@@ -1052,7 +1082,7 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 			// Se for uma tarefa nova, adiciona ela na simulacao
 			if (!encontrada)
 			{
-				if (tGUI.periodo != 0)
+				if (tGUI.periodo >= 0)
 				{
 					Tarefa tNova(tGUI.id,
 						tGUI.duracao,
@@ -1064,7 +1094,7 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 					);
 
 					tNova.setEstado(tGUI.estado);
-					m_motor->addTarefa(tNova);
+					candidatas.push_back(tNova);
 				}
 				else
 				{
@@ -1081,13 +1111,14 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 						instantesEsporadicos);
 
 					tNova.setEstado(tGUI.estado);
-					m_motor->addTarefa(tNova);
+					candidatas.push_back(tNova);
 				}				
 			}
 		}
 
-		// Remove do motor qualquer tarefa que tenha sido deletada na tabela
-		for (auto it = tarefasMotor.begin(); it != tarefasMotor.end(); )
+
+		// Remove da copia candidata qualquer tarefa que tenha sido deletada na tabela
+		for (auto it = candidatas.begin(); it != candidatas.end(); )
 		{
 			bool aindaExiste = false;
 			for (size_t i = 0; i < m_tarefas.size(); i++)
@@ -1101,12 +1132,29 @@ void GerenciadorGUI::atualizarTarefasNaEngine()
 
 			if (!aindaExiste)
 			{
-				it = tarefasMotor.erase(it);
+				it = candidatas.erase(it);
 			}
 			else
 			{
 				++it;
 			}
+		}
+	}
+
+	// Antes de simplesmente inserir as tarefas novas,
+	// elas são armazenadas no vetor candidatas e testadas 
+	// se o sistema se mantem escalonavel
+
+	if (!m_motor->verificaEscalabilidade(candidatas))
+	{
+		notificarEErro("Conjunto de tarefas nao escalonavel para o algoritmo " + m_algoritmo + " (ou ausencia de servidor para tarefas aperiodicas/esporadicas).");
+	}
+	else
+	{
+		m_motor->limparTarefas();
+		for (size_t j = 0; j < candidatas.size(); j++)
+		{
+			m_motor->addTarefa(candidatas[j]);
 		}
 	}
 }
@@ -1236,13 +1284,40 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 	if (t.periodo == 0) // Periodo igual a zero representa aperiodica
 	{
 		registrarLog(TipoLog::INFO, origem + " - Tarefa " + t.id + ": Tarefa aperiodica (" + std::to_string(t.periodo) + ").");
-		teveCorrecao = false;
 	}
 
 	if (t.periodo < 0) // Periodo igual a menos um representa esporadica
 	{
 		registrarLog(TipoLog::INFO, origem + " - Tarefa " + t.id + ": Tarefa esporadica (" + std::to_string(t.periodo) + ").");
-		teveCorrecao = false;
+
+		// Verificacoes para tarefas esporadicas (elas sao cheias de frescuras)
+
+		Leitor leitor;
+		std::vector<int> instantes = leitor.criarVetorInstantes(t.stringInstantes, t.id);
+
+		if (instantes.empty())
+		{
+			// Verificacao da existencia dos instantes
+			notificarEErro(origem + " - Tarefa " + t.id + ": Tarefa esporadica precisa ter pelo menos um instante.");
+			teveCorrecao = true;
+		}
+		for (size_t i = 0; i + 1 < instantes.size(); i++)
+		{
+			// Verificacao da positividade dos instantes
+			if (instantes[i] < 0)
+			{
+				notificarEErro(origem + " - Tarefa " + t.id + ": Instante (" + std::to_string(instantes[i]) + ") nao pode ser negativo.");
+				teveCorrecao = true;
+			}
+			// Verificacao do intervalo minimo entre os instantes
+			if (instantes[i + 1] - instantes[i] < std::abs(t.periodo))
+			{
+				notificarEErro(origem + " - Tarefa " + t.id + ": Intervalo entre instantes (" +
+					std::to_string(instantes[i]) + " e " + std::to_string(instantes[i + 1]) +
+					") menor que o periodo minimo (" + std::to_string(std::abs(t.periodo)) + ").");
+				teveCorrecao = true;
+			}
+		}
 	}
 
 	if (t.prazo <= 0)	// Prazo nao positivo nao eh permitido
@@ -1259,30 +1334,32 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 		teveCorrecao = true;
 	}
 
-	// Duracao maior que o Periodo 
-	if (t.duracao > t.periodo)
+	if (t.periodo > 0)
 	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Duracao (" + std::to_string(t.duracao) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Duracao ajustada para " + std::to_string(t.periodo) + ".");
-		t.duracao = t.periodo;
-		teveCorrecao = true;
-	}
+		// Duracao maior que o Periodo 
+		if (t.duracao > t.periodo)
+		{
+			registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Duracao (" + std::to_string(t.duracao) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Duracao ajustada para " + std::to_string(t.periodo) + ".");
+			t.duracao = t.periodo;
+			teveCorrecao = true;
+		}
 
-	// Prazo menor que duracao nao eh permitido 
-	if (t.prazo < t.duracao)
-	{
-		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Prazo (" + std::to_string(t.prazo) + ") menor que duracao (" + std::to_string(t.duracao) + "). Ajustados para serem iguais.");
-		t.prazo = t.duracao;
-		teveCorrecao = true;
-	}
+		// Prazo menor que duracao nao eh permitido 
+		if (t.prazo < t.duracao)
+		{
+			registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Prazo (" + std::to_string(t.prazo) + ") menor que duracao (" + std::to_string(t.duracao) + "). Ajustados para serem iguais.");
+			t.prazo = t.duracao;
+			teveCorrecao = true;
+		}
 
-	// Prazo maior que o Periodo nao pode tambem
-	if (t.prazo > t.periodo)
-	{
-		registrarLog(TipoLog::AVISO, origem + " - Tarefa " + t.id + ": Prazo (" + std::to_string(t.prazo) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Prazo ajustado para " + std::to_string(t.periodo) + ".");
-		t.prazo = t.periodo;
-		teveCorrecao = true;
+		// Prazo maior que o Periodo nao pode tambem
+		if (t.prazo > t.periodo)
+		{
+			registrarLog(TipoLog::AVISO, origem + " - Tarefa " + t.id + ": Prazo (" + std::to_string(t.prazo) + ") maior que o Periodo (" + std::to_string(t.periodo) + "). Prazo ajustado para " + std::to_string(t.periodo) + ".");
+			t.prazo = t.periodo;
+			teveCorrecao = true;
+		}
 	}
-
 
 	// TRATAMENTO DA COR HEXADECIMAL
 

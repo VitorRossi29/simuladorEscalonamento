@@ -46,8 +46,11 @@ public:
 	Historico passoSimulacao(std::vector<Tarefa*> tarefasMaiorPrioridade);
 	void preparaSimulacaoRM(); //inicializa as prioridades estaticas
 
-	double calculaUtilizacaoCPU();
-	bool verificaEscalabilidade();
+	double calculaUtilizacaoCPU() const;
+	double calculaUtilizacaoCPU(const std::vector<Tarefa>& conjunto) const;
+
+	bool verificaEscalabilidade() const;
+	bool verificaEscalabilidade(const std::vector<Tarefa>& conjunto) const;
 
 	void executaTempoReal();
 	void executaPassoAPasso(int instrucao);

@@ -1,7 +1,12 @@
 #pragma once
 #include <vector>
 #include <string>
+#include <utility>
 #include "MockData.hpp"
+
+// FORWARD DECLARATION
+
+enum class TipoServidor;
 
 //Classe responsavel por desenhar a tabela de tarefas cadastradas
 // e o formulario de insercao ao vivo
@@ -24,6 +29,9 @@ private:
 	char m_novaCorBuffer[8];
 	std::string m_instantesEsporadicos;
 	char m_instantesCHAR[500];
+	TipoServidor m_novoTipoServidor;
+
+	std::vector < std::pair < TipoServidor, std::string >> m_tiposDeServidor;
 
 public:
 

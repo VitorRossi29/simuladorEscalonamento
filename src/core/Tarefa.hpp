@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
-#include <queue>
 #include <utility>
+#include <vector>
 
 enum class EstadoTarefa
 {
@@ -142,12 +142,13 @@ public:
 
 	// Funcoes do projeto B
 	void setPeriodo(int per);
-	TipoTarefa getPeriodicidade() { return periodicidade; }
-	bool restaInstantes();
-	bool ehServidor() { return tarefaServidor; }
-	TipoServidor getTipoServidor() { return tipoServidor; }
+	TipoTarefa getPeriodicidade() const { return periodicidade; }
+	bool restaInstantes() const;
+	std::string getInstantesEsporadicosString() const;
+	bool ehServidor() const { return tarefaServidor; }
+	TipoServidor getTipoServidor() const { return tipoServidor; }
 	void setCapacidadeAtual(int capas) { snapshot.capacidadeAtual = capas; }
-	int getCapacidadeAtual() { return snapshot.capacidadeAtual; }
+	int getCapacidadeAtual() const { return snapshot.capacidadeAtual; }
 	void setIdTarefaAtendida(std::string idTarefa) { snapshot.idTarefaAtendida = idTarefa; }
 	void aplicarReposicoes(int tickAtual);
 	void agendarReposicao(int instante, int quantidade);
@@ -157,6 +158,8 @@ public:
 	void setInicioIntervaloAtivo(int tick) { snapshot.inicioIntervaloAtivo = tick; }
 	int getConsumoIntervaloAtual() const { return snapshot.consumoIntervaloAtual; }
 	void setConsumoIntervaloAtual(int consumo) { snapshot.consumoIntervaloAtual = consumo; }
+
+	void atualizarJanelaServidor(int tickAtual);
 };
 
 

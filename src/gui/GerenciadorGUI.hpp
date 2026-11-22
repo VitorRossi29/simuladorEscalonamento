@@ -301,7 +301,7 @@ public:
 				// Pega as informacoes de verdade aqui e transforma em int antes obviamente
 				// exceto o id que eh string kkkkkkkkkkkkkkkkkkkkk
 
-				std::string id = aparar(tokens[0]);
+				std::string id = paraMaiusculo(aparar(tokens[0]));
 				std::string cor = tokens[1];
 				int ingresso = stringParaIntSegura(tokens[2], numeroLinha, "ingresso");
 				int duracao = stringParaIntSegura(tokens[3], numeroLinha, "duracao");
@@ -335,7 +335,7 @@ public:
 				std::sort(instantesEsporadicos.begin(), instantesEsporadicos.end());
 				
 				bool tarefaProibida = false;
-				for (int i = 0; i < instantesEsporadicos.size() - 1; i++)
+				for (int i = 0; i + 1 < instantesEsporadicos.size(); i++)
 				{
 					if (instantesEsporadicos[i + 1] - instantesEsporadicos[i] < fabs(periodo))
 					{
@@ -370,18 +370,17 @@ public:
 			vetorEntrada.pop_back();
 		}
 
+		// Aqui a gente insere os instantes como ints no vetor que sera lido para a execucao das tarefas esporadicas
 		std::vector<std::string>::const_iterator it = vetorEntrada.begin();
 		while (it != vetorEntrada.end())
 		{
 			int inster = stringParaIntSegura(*it, -1, "instantes esporadicos");
-			if (inster < 0)
-				notificarEErro("Tarefa " + idTarefa + ": Instante (" + std::to_string(inster) + ") nao pode ser negativo. Instante nao adicionado");
-			else
-				vetorSaida.push_back(inster);
+			vetorSaida.push_back(inster);
 
 			++it;
 		}
-		
+		std::sort(vetorSaida.begin(), vetorSaida.end());
+
 		return vetorSaida;
 	}
 };

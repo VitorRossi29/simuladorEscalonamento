@@ -84,22 +84,25 @@ void Tarefa::inicializacaoGenerica(std::string id, int duracao, int periodo, int
 	else
 		periodicidade = TipoTarefa::ESPORADICA;
 
-	if (id.substr(0, 2) == "BS")
+	std::string prefixo = id.substr(0, 2);
+	std::transform(prefixo.begin(), prefixo.end(), prefixo.begin(), [](unsigned char c) { return std::toupper(c); });
+
+	if (prefixo.substr(0, 2) == "BS")
 	{
 		tipoServidor = TipoServidor::BS;
 		tarefaServidor = true;
 	}
-	else if (id.substr(0, 2) == "PS")
+	else if (prefixo.substr(0, 2) == "PS")
 	{
 		tipoServidor = TipoServidor::PS;
 		tarefaServidor = true;
 	}
-	else if (id.substr(0, 2) == "DS")
+	else if (prefixo.substr(0, 2) == "DS")
 	{
 		tipoServidor = TipoServidor::DS;
 		tarefaServidor = true;
 	}
-	else if (id.substr(0, 2) == "SS")
+	else if (prefixo.substr(0, 2) == "SS")
 	{
 		tipoServidor = TipoServidor::SS;
 		tarefaServidor = true;
@@ -160,11 +163,12 @@ void Tarefa::resetaTarefa()
 	}
 	else
 	{
-		snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
-		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
-		
 		if (!instantesEsporadicos.empty())
+		{
+			snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
+			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
 			snapshot.indiceEventoEsporadico = 1;
+		}
 	}
 	snapshot.deadlinesPerdidas=0;
 	snapshot.tempoEspera=0;
@@ -195,8 +199,15 @@ void Tarefa::preparaProximaExecucao(int tickAtual)
 			snapshot.proximaLiberacao+=periodo;
 		else if (periodicidade == TipoTarefa::ESPORADICA)
 		{
-			snapshot.proximaLiberacao = ingresso + getProximoInstanteEsporadico();
-			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
+			if (restaInstantes())
+			{
+				snapshot.proximaLiberacao = ingresso + getProximoInstanteEsporadico();
+			}
+			else
+			{
+				snapshot.estado = EstadoTarefa::TERMINADA;
+				break;
+			}
 		}
 	}
 
@@ -251,7 +262,8 @@ void Tarefa::setPeriodo(int per)
 		periodicidade = TipoTarefa::ESPORADICA;
 }
 
-bool Tarefa::restaInstantes()
+// Verifica se ainda existem instantes nao lidos para tarefas esporadicas
+bool Tarefa::restaInstantes() const
 {
 	if (snapshot.indiceEventoEsporadico < instantesEsporadicos.size())
 		return true;
@@ -259,9 +271,26 @@ bool Tarefa::restaInstantes()
 		return false;
 }
 
+// Retorna string dos instantes esporadicos (geralmente usado pela TarefaGUI)
+std::string Tarefa::getInstantesEsporadicosString() const
+{
+	std::string resultado;
+	for (size_t i = 0; i < instantesEsporadicos.size(); i++)
+	{
+		resultado += std::to_string(instantesEsporadicos[i]);
+		if (i + 1 < instantesEsporadicos.size())
+		{
+			resultado += ",";
+		}
+	}
+	return resultado;
+}
+
 // Usa as reposicoes usadas
 void Tarefa::aplicarReposicoes(int tickAtual)
 {
+	bool estavaZerado = (snapshot.capacidadeAtual == 0);
+
 	for (auto it = snapshot.reposicoesAgendadas.begin(); it != snapshot.reposicoesAgendadas.end(); )
 	{
 		// it->first  = instante agendado para a reposicao
@@ -276,11 +305,26 @@ void Tarefa::aplicarReposicoes(int tickAtual)
 			++it; // ainda nao chegou a hora, apenas avanca
 		}
 	}
+
+	if (snapshot.capacidadeAtual > 0 && (estavaZerado || snapshot.inicioIntervaloAtivo == -1))
+	{
+		snapshot.proximoDeadline = tickAtual + prazo;
+	}
 }
 
 // Adiciona uma nova reposicao no vetor de reposicoes
 void Tarefa::agendarReposicao(int instante, int quantidade)
 {
 	snapshot.reposicoesAgendadas.emplace_back(instante, quantidade);
+}
+
+void Tarefa::atualizarJanelaServidor(int tickAtual)
+{
+	if (ehServidor())
+	{
+		snapshot.capacidadeAtual = duracao;
+		snapshot.proximaLiberacao = tickAtual;
+		snapshot.proximoDeadline = tickAtual + prazo;
+	}
 }
 

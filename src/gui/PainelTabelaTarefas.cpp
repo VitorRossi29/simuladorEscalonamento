@@ -2,7 +2,6 @@
 #include "imgui.h"
 #include <cstring>
 #include "GerenciadorGUI.hpp"
-
 #include "../core/Tarefa.hpp"
 
 // Funcao utilitaria para converter a enum class em texto formatado para o ImGui
@@ -61,9 +60,16 @@ PainelTabelaTarefas::PainelTabelaTarefas(std::vector<TarefaGUI>* tarefas,
     m_novaDuracao(1),
     m_novoPeriodo(1),
     m_novoPrazo(1),
-    m_instantesCHAR("1,2,3")
+    m_instantesCHAR("1,2,3"),
+    m_novoTipoServidor(TipoServidor::NENHUM)
 {
     m_novaCorBuffer[0] = '\0';
+
+    m_tiposDeServidor.emplace_back(TipoServidor::NENHUM, "Tarefa Normal");
+    m_tiposDeServidor.emplace_back(TipoServidor::BS, "Background Server");
+    m_tiposDeServidor.emplace_back(TipoServidor::PS, "Polling Server");
+    m_tiposDeServidor.emplace_back(TipoServidor::DS, "Deferrable Server");
+    m_tiposDeServidor.emplace_back(TipoServidor::SS, "Sporadic Server");
 }
 
 bool PainelTabelaTarefas::renderizar()
@@ -142,6 +148,7 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
             // Coluna 0: ID (Texto simples)
             ImGui::TableNextColumn();
             ImGui::Text("%s", tarefa.id.c_str());
+
             // Coluna 1: Cor Hex (Texto simples)
             ImGui::TableNextColumn();
             ImGui::Text("%s", tarefa.cor);
@@ -161,10 +168,19 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
             // Coluna 4: Período (T)
             ImGui::TableNextColumn();
             ImGui::SetNextItemWidth(-1);
-            if (ImGui::InputInt("##periodo", &tarefa.periodo, 0))
-                editouAlgumCampo = true;
-            if (tarefa.periodo < 0)
-                tarefa.periodo = 1;
+
+            if (tarefa.periodicidade == TipoTarefa::PERIODICA)
+            {
+                if (ImGui::InputInt("##periodo", &tarefa.periodo, 0))
+                    editouAlgumCampo = true;
+                // ALTERAR AQUI
+                if (tarefa.periodo < 1)
+                    tarefa.periodo = 1;
+            }
+            else
+            {
+                ImGui::Text("%d", tarefa.periodo);
+            }
 
             // Coluna 5: Prazo (D)
             ImGui::TableNextColumn();
@@ -218,7 +234,7 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
                     }
                     else
                     {
-                        // NOVO: Em vez de abrir o Popup Modal, registra o erro diretamente no Console de Logs estático
+                        // Registra o erro diretamente no Console de Logs estático
                         std::string msgLog = "Tabela - Tarefa " + tarefa.id + ": Transicao de estado invalida. " + erro;
                         GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, msgLog);
                     }
@@ -260,9 +276,30 @@ bool PainelTabelaTarefas::desenharTabela(const SnapshotTick* snapshotAtual)
 
 bool PainelTabelaTarefas::desenharFormularioInsercao()
 {
+    std::vector<const char*> nomesServidores;
+    int item_atual = 0;
+
+    // Criacao de um vetor com os nomes dos servidores para o nosso combo
+    for (size_t i = 0; i < m_tiposDeServidor.size(); i++)
+    {
+        nomesServidores.push_back(m_tiposDeServidor[i].second.c_str());
+        if (m_tiposDeServidor[i].first == m_novoTipoServidor)
+        {
+            item_atual = static_cast<int>(i);
+        }
+    }
+
     ImGui::Separator();
 
     ImGui::Text("Nova Tarefa");
+
+    ImGui::SetNextItemWidth(145.0f);
+    if (ImGui::Combo("Servidor", &item_atual, nomesServidores.data(), static_cast<int>(nomesServidores.size())))
+    {
+        // Selecao do tipo de servidor se for adicionar uma tarefa servidor
+        m_novoTipoServidor = m_tiposDeServidor[item_atual].first;
+    }
+    ImGui::SameLine();
 
     ImGui::SetNextItemWidth(70.0f);
     ImGui::InputText("Cor Hex", m_novaCorBuffer, sizeof(m_novaCorBuffer));
@@ -278,6 +315,11 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
 
     ImGui::SetNextItemWidth(80.0f);
     ImGui::InputInt("Periodo", &m_novoPeriodo);
+    if (m_novoTipoServidor != TipoServidor::NENHUM && m_novoPeriodo < 1)
+    {
+        notificarEErro("Servidores nao podem ser tarefas aperiodicas!");
+        m_novoPeriodo = 1;
+    }
     ImGui::SameLine();
 
     ImGui::SetNextItemWidth(80.0f);
@@ -295,7 +337,41 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
     if (ImGui::Button("+ Adicionar Tarefa"))
     {
         TarefaGUI tarefaNova;
-        tarefaNova.id = proximoId();
+
+        // Versao atualizada da criacao do ID da tarefa que possibilita a criacao de servidores
+        std::string prefixo = "AT";
+        if (m_novoTipoServidor == TipoServidor::BS)
+            prefixo = "BS";
+        else if (m_novoTipoServidor == TipoServidor::PS) 
+            prefixo = "PS";
+        else if (m_novoTipoServidor == TipoServidor::DS) 
+            prefixo = "DS";
+        else if (m_novoTipoServidor == TipoServidor::SS) 
+            prefixo = "SS";
+
+        if (prefixo == "AT")
+        {
+            tarefaNova.id = proximoId();
+        }
+        else
+        {
+            int contador = 1;
+            bool idExiste = true;
+            while (idExiste)
+            {
+                idExiste = false;
+                tarefaNova.id = prefixo + std::to_string(contador);
+                for (const auto& t : *m_tarefasRef)
+                {
+                    if (t.id == tarefaNova.id)
+                    {
+                        idExiste = true;
+                        contador++;
+                        break;
+                    }
+                }
+            }
+        }
 
         // Copia a string do buffer para o campo char[8] da struct garantindo a terminacao nula
         strncpy(tarefaNova.cor, m_novaCorBuffer, sizeof(tarefaNova.cor) - 1);
@@ -308,19 +384,15 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
         tarefaNova.lista_eventos = ""; //String que sera usada no projeto B
         tarefaNova.estado = EstadoTarefa::PRONTA; // Estado inicial padrao
 
+        tarefaNova.prioridade = 0;
+
         // Tipo da tarefa
         if (m_novoPeriodo > 0)
-        {
             tarefaNova.periodicidade = TipoTarefa::PERIODICA;
-        }
         else if (m_novoPeriodo < 0)
-        {
             tarefaNova.periodicidade = TipoTarefa::ESPORADICA;
-        }
         else
-        {
             tarefaNova.periodicidade = TipoTarefa::APERIODICA;
-        }
 
         // Tipos possiveis de servidor
         if (tarefaNova.id.substr(0, 2) == "BS")
@@ -361,6 +433,8 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
         return true;
     }
 
+    // INSERCAO DE TAREFA PERIODICA DE VALORES ALEATORIOS
+
     if (ImGui::Button("Criar Tarefa Aleatoria"))
     {
         Tarefa tarefa(10);
@@ -394,6 +468,11 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
         tarefaNova.prioridade=tarefa.getPrioridade();
         tarefaNova.lista_eventos="";
         tarefaNova.estado=EstadoTarefa::PRONTA;
+        tarefaNova.prioridade = 0;
+
+        tarefaNova.periodicidade = TipoTarefa::PERIODICA;
+        tarefaNova.tipoServidor = TipoServidor::NENHUM;
+        tarefaNova.tarefaServidor = false;
 
         //copia a cor hex direto da tarefa para o char array da GUI
         strncpy(tarefaNova.cor, tarefa.getCor().c_str(), sizeof(tarefaNova.cor)-1);
