@@ -17,6 +17,8 @@ int main() {
 
     // Inicializa a integracao do ImGui
     rlImGuiSetup(true);
+    ImGui::GetIO().Fonts->Clear(); 
+    ImGui::GetIO().Fonts->AddFontDefaultBitmap();
 
     MotorSimulacao motorReal;
 

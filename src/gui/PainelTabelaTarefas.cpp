@@ -351,7 +351,7 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
 
         if (prefixo == "AT")
         {
-            tarefaNova.id = proximoId();
+            tarefaNova.id=prefixo+proximoId();
         }
         else
         {
@@ -488,7 +488,11 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
 
 std::string PainelTabelaTarefas::proximoId()
 {
-    if (m_tarefasRef == nullptr || m_tarefasRef->empty())
+    Tarefa tarefa;
+    tarefa.incrementarIdPronto();
+    return std::to_string(tarefa.getIdPronto());
+
+    /*if (m_tarefasRef == nullptr || m_tarefasRef->empty())
     {
         return "AT1";
     }
@@ -502,7 +506,7 @@ std::string PainelTabelaTarefas::proximoId()
         }
     }
 
-    return maiorId+"1";
+    return maiorId+"1";*/
 }
 
 void PainelTabelaTarefas::resetarFormulario()

@@ -160,6 +160,8 @@ public:
 	void setConsumoIntervaloAtual(int consumo) { snapshot.consumoIntervaloAtual = consumo; }
 
 	void atualizarJanelaServidor(int tickAtual);
+	int getIdPronto() const { return idPronto; }
+	void incrementarIdPronto() { idPronto++; }
 };
 
 

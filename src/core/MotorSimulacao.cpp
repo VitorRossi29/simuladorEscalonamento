@@ -671,13 +671,13 @@ bool MotorSimulacao::verificaEscalabilidade(const std::vector<Tarefa>& conjunto)
 		return false;
 	}
 
-	// Regra 2: Multiprocessador ou EDF
-	if (quantCPUs > 1 || algoritmoSelecionado == TipoAlgoritmo::EARLIEST_DEADLINE_FIRST)
+	// Regra 2: Todos os outros
+	if (algoritmoSelecionado == TipoAlgoritmo::RATE_MONOTONIC || algoritmoSelecionado == TipoAlgoritmo::EARLIEST_DEADLINE_FIRST)
 	{
 		return (Up + Us) <= static_cast<double>(quantCPUs);
 	}
 
-	// Regra 3: Rate Monotonic em 1 CPU
+	/*// Regra 3: Rate Monotonic em 1 CPU
 	if (algoritmoSelecionado == TipoAlgoritmo::RATE_MONOTONIC)
 	{
 		if (temDS)
@@ -704,7 +704,7 @@ bool MotorSimulacao::verificaEscalabilidade(const std::vector<Tarefa>& conjunto)
 			double limiteRM = K * (std::pow(2.0, 1.0 / K) - 1.0);
 			return (Up + Us) <= limiteRM;
 		}
-	}
+	}*/
 
 	return false;
 }
