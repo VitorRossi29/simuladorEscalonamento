@@ -14,13 +14,15 @@ PainelConfiguracao::PainelConfiguracao(int* quantidadeCPUs, int* quantum, std::s
 {
 }
 
-bool PainelConfiguracao::renderizar()
+bool PainelConfiguracao::renderizar(ImVec2 pos, ImVec2 tam)
 {
 	bool alterado = false;
-	ImGui::SetNextWindowSize(ImVec2(600, 200), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+	ImGui::SetNextWindowSize(tam, ImGuiCond_Always);
 
-	bool estaAberta = true;
-	if (!ImGui::Begin("Painel de Configuracao", &estaAberta))
+	ImGuiWindowFlags flags=ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+
+	if(!ImGui::Begin("Painel de Configuracao", nullptr, flags))
 	{
 		ImGui::End();
 		return false;

@@ -18,12 +18,14 @@ PainelControles::PainelControles(int* tickAtual, int* totalTicks,
 {
 }
 
-void PainelControles::renderizar()
+void PainelControles::renderizar(ImVec2 pos, ImVec2 tam)
 {
-	ImGui::SetNextWindowSize(ImVec2(600, 200), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+	ImGui::SetNextWindowSize(tam, ImGuiCond_Always);
 
-	bool estaAberta = true;
-	if (!ImGui::Begin("Controles da Simulacao", &estaAberta))
+	ImGuiWindowFlags flags=ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+
+	if(!ImGui::Begin("Controles da Simulacao", nullptr, flags))
 	{
 		ImGui::End();
 		return;

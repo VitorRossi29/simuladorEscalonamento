@@ -238,41 +238,76 @@ void GerenciadorGUI::renderizar()
 			ImGui::EndMainMenuBar();
 		}
 
+		ImGuiViewport* vp = ImGui::GetMainViewport();
+		float altBaixo = vp->Size.y * 0.32f;      
+		float yBaixo = vp->Pos.y + vp->Size.y - altBaixo;
+
+		float wControles, wConfig, wTabela, wLogs;
+
+		if (!m_exibirLogs)
+		{
+			//log escondido
+			wTabela = vp->Size.x * 0.50f;
+			wControles = vp->Size.x * 0.25f;
+			wConfig = vp->Size.x * 0.25f;
+			wLogs = 0.0f;
+		}
+		else
+		{
+			//log visivel
+			wControles = vp->Size.x * 0.25f;
+			wConfig = vp->Size.x * 0.25f;
+			wLogs = vp->Size.x * 0.25f;
+			wTabela = vp->Size.x * 0.25f;
+		}
+
+		float xAtual = vp->Pos.x;
+
+		ImVec2 posControles(xAtual, yBaixo);
+		ImVec2 tamControles(wControles, altBaixo);
+		xAtual += wControles;
+
+		ImVec2 posConfig(xAtual, yBaixo);
+		ImVec2 tamConfig(wConfig, altBaixo);
+		xAtual += wConfig;
+
+		ImVec2 posTabela(xAtual, yBaixo);
+		ImVec2 tamTabela(wTabela, altBaixo);
+		xAtual += wTabela;
+
+		ImVec2 posLogs(xAtual, yBaixo);
+		ImVec2 tamLogs(wLogs, altBaixo);
+
 		bool configAlteradaNoPainel = false;
 
 		// EXIBICAO DOS PAINEIS ----------------------------------------
 
 		if (m_exibirConfig)
-			configAlteradaNoPainel = m_painelConfig.renderizar();
+			configAlteradaNoPainel = m_painelConfig.renderizar(posConfig, tamConfig);
 
 		if (m_exibirControles)
-			m_painelControles.renderizar();
+			m_painelControles.renderizar(posControles, tamControles);
 
 		if (m_exibirTabela)
 		{
 			std::vector<TarefaGUI> backupTarefas = m_tarefas;
 
-			if (m_painelTabela.renderizar())	// Se for true houve alteracao em uma tarefa pelo menos
+			if (m_painelTabela.renderizar(posTabela, tamTabela))
 			{
-				// Envia os dados alterados na GUI para o motor antes de recalcular
-				try 
+				try
 				{
 					if (m_tickAtual == 0)
 					{
-						// Se estive no inicio recalcula tudo, nao tem problema
 						atualizarTarefasNaEngine();
 						recalcularSimulacao();
 					}
 					else
 					{
-						// Se estiver no meio da simulacao
-						// Recalcula apenas daquele momento em diante
 						reescalonarAPartirDoTickAtual();
 					}
 				}
 				catch (const std::exception&)
 				{
-					// Restaura a tabela para o estado valido anterior (o erro ja foi registrado no Log)
 					m_tarefas = backupTarefas;
 				}
 			}
@@ -282,7 +317,7 @@ void GerenciadorGUI::renderizar()
 			m_painelGantt.renderizar();
 
 		if (m_exibirLogs)
-			desenharJanelaLogs();
+			desenharJanelaLogs(posLogs, tamLogs);
 
 		// ------------------------------------------------------------------------
 
@@ -1199,13 +1234,16 @@ void GerenciadorGUI::limparLogs()
 }
 
 // Desenha a janela ImGui unica com o historico de erros e violacoes do usuario
-void GerenciadorGUI::desenharJanelaLogs()
+void GerenciadorGUI::desenharJanelaLogs(ImVec2 pos, ImVec2 tam)
 {
 	if (!m_exibirLogs) return;
 
-	ImGui::SetNextWindowSize(ImVec2(500, 200), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+	ImGui::SetNextWindowSize(tam, ImGuiCond_Always);
 
-	if (ImGui::Begin("Console de Logs e Violacoes", &m_exibirLogs))
+	ImGuiWindowFlags flags=ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+
+	if (ImGui::Begin("Console de Logs e Violacoes", &m_exibirLogs, flags))
 	{
 		if (ImGui::Button("Limpar Logs"))
 		{

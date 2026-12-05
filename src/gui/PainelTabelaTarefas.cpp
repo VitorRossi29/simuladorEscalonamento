@@ -72,16 +72,18 @@ PainelTabelaTarefas::PainelTabelaTarefas(std::vector<TarefaGUI>* tarefas,
     m_tiposDeServidor.emplace_back(TipoServidor::SS, "Sporadic Server");
 }
 
-bool PainelTabelaTarefas::renderizar()
+bool PainelTabelaTarefas::renderizar(ImVec2 pos, ImVec2 tam)
 {
-    ImGui::SetNextWindowSize(ImVec2(600, 200), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(tam, ImGuiCond_Always);
 
-	bool estaAberta = true;
-	if (!ImGui::Begin("Painel de Tarefas", &estaAberta))
-	{
-		ImGui::End();
-		return false;
-	}
+    ImGuiWindowFlags flags=ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+
+    if(!ImGui::Begin("Painel de Tarefas", nullptr, flags))
+    {
+        ImGui::End();
+        return false;
+    }
 	
     // Busca o snapshot do tick atual de forma segura
     const SnapshotTick* snapshotAtual = nullptr;

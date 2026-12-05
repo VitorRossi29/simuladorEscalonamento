@@ -3,6 +3,7 @@
 #include <string>
 #include <utility>
 #include "MockData.hpp"
+#include "imgui.h"
 
 // FORWARD DECLARATION
 
@@ -41,7 +42,7 @@ public:
 		const int* tickAtual = 0);
 
 	//Executa o desenho da janela sem receber parametros na chamada do laco
-	bool renderizar();
+	bool renderizar(ImVec2 pos, ImVec2 tam);
 
 private:
 	//renderiza a tabela, snapshot encontrado eh passado para a funcao

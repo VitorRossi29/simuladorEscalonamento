@@ -1,4 +1,5 @@
 #pragma once
+#include "imgui.h"
 
 class PainelControles
 {
@@ -22,5 +23,5 @@ public:
         bool* solicitacaoDeReset = nullptr);
     //Desenha a janela Imgui::Begin(Controles) contendo os botoes
     //play pause passo a passo reset, seletor de modo e o slider de velocidade
-    void renderizar();
+    void renderizar(ImVec2 pos, ImVec2 tam);
 };

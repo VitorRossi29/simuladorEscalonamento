@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cctype>
 #include "../core/Tarefa.hpp"
+#include "imgui.h"
 
 //Forward Declaration para avisar que a classe existe
 class MotorSimulacao;
@@ -102,7 +103,7 @@ private:
 	void customizarEstilo();
 
 	// Desenhar a janela de logs
-	void desenharJanelaLogs();
+	void desenharJanelaLogs(ImVec2 pos, ImVec2 tam);
 
 public:
 	GerenciadorGUI(MotorSimulacao* motor = nullptr);
