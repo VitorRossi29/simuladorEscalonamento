@@ -189,6 +189,20 @@ void PainelGraficoGantt::desenharBlocosExecucao(ImDrawList* listaDesenhos, ImVec
 
                 //Desenha a borda do retangulo
                 listaDesenhos->AddRect(posicaoMin, posicaoMax, IM_COL32(0, 0, 0, 255));
+                if (tarefasOrdenadas[i].periodicidade == TipoTarefa::APERIODICA)
+                {
+                    float cx = (posicaoMin.x + posicaoMax.x) * 0.5f;
+                    float cy = (posicaoMin.y + posicaoMax.y) * 0.5f;
+                    float raio = 6.0f;
+
+                    ImVec2 topo(cx, cy - raio);
+                    ImVec2 direita(cx + raio, cy);
+                    ImVec2 baixo(cx, cy + raio);
+                    ImVec2 esquerda(cx - raio, cy);
+
+                    listaDesenhos->AddQuadFilled(topo, direita, baixo, esquerda, IM_COL32(255, 255, 255, 230));
+                    listaDesenhos->AddQuad(topo, direita, baixo, esquerda, IM_COL32(0, 0, 0, 255), 1.5f);
+                }
             }
             else if (snapCerto->estado == EstadoTarefa::PRONTA)
             {
@@ -276,7 +290,7 @@ void PainelGraficoGantt::desenharBlocosExecucao(ImDrawList* listaDesenhos, ImVec
             if (ImGui::IsMouseHoveringRect(posicaoMin, posicaoMax))
             {
                 ImGui::BeginTooltip();
-                ImGui::Text("Tarefa ID: %d", tarefasOrdenadas[i].id);
+                ImGui::Text("Tarefa ID: %s", tarefasOrdenadas[i].id.c_str());
                 ImGui::Text("Tick: %d", static_cast<int>(t));
 
                 int cpuAlocada = -1;
@@ -598,6 +612,7 @@ void PainelGraficoGantt::desenharExportacaoRaylib(int larguraCanvas, int alturaC
 
                 DrawRectangle(static_cast<int>(x), static_cast<int>(y), static_cast<int>(m_larguraTick), static_cast<int>(m_alturaLinha), cor);
                 DrawRectangleLines(static_cast<int>(x), static_cast<int>(y), static_cast<int>(m_larguraTick), static_cast<int>(m_alturaLinha), BLACK);
+
             }
             else if (snapCerto->estado == EstadoTarefa::PRONTA)
             {
@@ -827,6 +842,10 @@ void PainelGraficoGantt::renderizar()
         ImGui::Text("SINAIS DE ESTADO DA CPU:");
         ImGui::Text("Circulo Verde com ID na linha da CPU: A CPU indicada pelo numero entrou no estado executando neste tick.");
         ImGui::Text("Circulo Vermelho com ID na linha da CPU: A CPU indicada pelo numero ficou sem tarefa e passou para o estado desligada neste tick.");
+
+        //permite scrollar mais pra baixo para ver a legenda
+        float altBaixo = ImGui::GetMainViewport()->Size.y * 0.32f;
+        ImGui::Dummy(ImVec2(0.0f, altBaixo));
     }
 
     ImGui::End();

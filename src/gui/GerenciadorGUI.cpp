@@ -951,6 +951,18 @@ void GerenciadorGUI::screenShotAvancada()
 			{
 				svg << "<rect x=\"" << x << "\" y=\"" << y << "\" width=\"" << larguraTick << "\" height=\"" << alturaLinha 
 					<< "\" fill=\"" << corHex << "\" stroke=\"#000000\" stroke-width=\"1\"/>\n";
+
+				if (t_Ord[i].periodicidade == TipoTarefa::APERIODICA)
+				{
+					float cx = x + (larguraTick * 0.5f);
+					float cy = y + (alturaLinha * 0.5f);
+					float r = 6.0f;
+					svg << "<polygon points=\"" << cx << "," << (cy - r) << " "
+						<< (cx + r) << "," << cy << " "
+						<< cx << "," << (cy + r) << " "
+						<< (cx - r) << "," << cy
+						<< "\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.5\"/>\n";
+				}
 			}
 			else if (snapCerto->estado == EstadoTarefa::PRONTA)
 			{

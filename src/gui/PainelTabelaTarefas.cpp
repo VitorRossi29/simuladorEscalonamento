@@ -319,7 +319,8 @@ bool PainelTabelaTarefas::desenharFormularioInsercao()
     ImGui::InputInt("Periodo", &m_novoPeriodo);
     if (m_novoTipoServidor != TipoServidor::NENHUM && m_novoPeriodo < 1)
     {
-        notificarEErro("Servidores nao podem ser tarefas aperiodicas!");
+        GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, 
+            "Servidores nao podem ser tarefas aperiodicas ou esporadicas! Periodo ajustado para 1.");
         m_novoPeriodo = 1;
     }
     ImGui::SameLine();
