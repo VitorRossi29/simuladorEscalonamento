@@ -187,21 +187,57 @@ void PainelGraficoGantt::desenharBlocosExecucao(ImDrawList* listaDesenhos, ImVec
                 //Desenho do retangulo preenchido indica que esta EXECUTANDO
                 listaDesenhos->AddRectFilled(posicaoMin, posicaoMax, corTrenteDeux);
 
-                //Desenha a borda do retangulo
-                listaDesenhos->AddRect(posicaoMin, posicaoMax, IM_COL32(0, 0, 0, 255));
-                if (tarefasOrdenadas[i].periodicidade == TipoTarefa::APERIODICA)
+                if (tarefasOrdenadas[i].tarefaServidor)
                 {
-                    float cx = (posicaoMin.x + posicaoMax.x) * 0.5f;
-                    float cy = (posicaoMin.y + posicaoMax.y) * 0.5f;
-                    float raio = 6.0f;
+                    // Padrao de preenchimento nao-solido para Servidor: pontilhado preto
+                    listaDesenhos->PushClipRect(posicaoMin, posicaoMax, true);
+                    for (float px = posicaoMin.x + 7.0f; px < posicaoMax.x; px += 10.0f)
+                    {
+                        for (float py = posicaoMin.y + 7.0f; py < posicaoMax.y; py += 10.0f)
+                        {
+                            listaDesenhos->AddCircleFilled(ImVec2(px, py), 1.8f, IM_COL32(0, 0, 0, 210));
+                        }
+                    }
+                    listaDesenhos->PopClipRect();
 
-                    ImVec2 topo(cx, cy - raio);
-                    ImVec2 direita(cx + raio, cy);
-                    ImVec2 baixo(cx, cy + raio);
-                    ImVec2 esquerda(cx - raio, cy);
+                    // Borda dupla espessa preta (externa + interna)
+                    listaDesenhos->AddRect(posicaoMin, posicaoMax, IM_COL32(0, 0, 0, 255), 0.0f, 0, 3.0f);
+                    listaDesenhos->AddRect(
+                        ImVec2(posicaoMin.x + 4.0f, posicaoMin.y + 4.0f),
+                        ImVec2(posicaoMax.x - 4.0f, posicaoMax.y - 4.0f),
+                        IM_COL32(0, 0, 0, 255), 0.0f, 0, 1.5f
+                    );
+                }
+                else
+                {
+                    // Borda padrao para tarefas comuns
+                    listaDesenhos->AddRect(posicaoMin, posicaoMax, IM_COL32(0, 0, 0, 255));
+                }
 
-                    listaDesenhos->AddQuadFilled(topo, direita, baixo, esquerda, IM_COL32(255, 255, 255, 230));
-                    listaDesenhos->AddQuad(topo, direita, baixo, esquerda, IM_COL32(0, 0, 0, 255), 1.5f);
+                // Identificador textual centralizado (S = Servidor, A = Aperiodica, E = Esporadica)
+                const char* letraTipo = nullptr;
+                if (tarefasOrdenadas[i].tarefaServidor)
+                {
+                    letraTipo = "S";
+                }
+                else if (tarefasOrdenadas[i].periodicidade == TipoTarefa::APERIODICA || tarefasOrdenadas[i].periodo == 0)
+                {
+                    letraTipo = "A";
+                }
+                else if (tarefasOrdenadas[i].periodicidade == TipoTarefa::ESPORADICA || tarefasOrdenadas[i].periodo < 0)
+                {
+                    letraTipo = "E";
+                }
+
+                if (letraTipo != nullptr)
+                {
+                    ImVec2 tamTexto = ImGui::CalcTextSize(letraTipo);
+                    float cx = (posicaoMin.x + posicaoMax.x - tamTexto.x) * 0.5f;
+                    float cy = (posicaoMin.y + posicaoMax.y - tamTexto.y) * 0.5f;
+
+                    // Sombra/contorno preto leve para contraste em qualquer cor de fundo
+                    listaDesenhos->AddText(ImVec2(cx + 1.0f, cy + 1.0f), IM_COL32(0, 0, 0, 255), letraTipo);
+                    listaDesenhos->AddText(ImVec2(cx, cy), IM_COL32(255, 255, 255, 255), letraTipo);
                 }
             }
             else if (snapCerto->estado == EstadoTarefa::PRONTA)
@@ -613,6 +649,22 @@ void PainelGraficoGantt::desenharExportacaoRaylib(int larguraCanvas, int alturaC
                 DrawRectangle(static_cast<int>(x), static_cast<int>(y), static_cast<int>(m_larguraTick), static_cast<int>(m_alturaLinha), cor);
                 DrawRectangleLines(static_cast<int>(x), static_cast<int>(y), static_cast<int>(m_larguraTick), static_cast<int>(m_alturaLinha), BLACK);
 
+                const char* letraTipo = nullptr;
+                if (t_Ord[i].periodicidade == TipoTarefa::APERIODICA || t_Ord[i].periodo == 0)
+                    letraTipo = "A";
+                else if (t_Ord[i].periodicidade == TipoTarefa::ESPORADICA || t_Ord[i].periodo < 0)
+                    letraTipo = "E";
+
+                if (letraTipo != nullptr)
+                {
+                    int fontSize = 18;
+                    int larguraTxt = MeasureText(letraTipo, fontSize);
+                    int tx = static_cast<int>(x + (m_larguraTick - larguraTxt) * 0.5f);
+                    int ty = static_cast<int>(y + (m_alturaLinha - fontSize) * 0.5f);
+                    DrawText(letraTipo, tx + 1, ty + 1, fontSize, BLACK);
+                    DrawText(letraTipo, tx, ty, fontSize, WHITE);
+                }
+
             }
             else if (snapCerto->estado == EstadoTarefa::PRONTA)
             {
@@ -842,6 +894,10 @@ void PainelGraficoGantt::renderizar()
         ImGui::Text("SINAIS DE ESTADO DA CPU:");
         ImGui::Text("Circulo Verde com ID na linha da CPU: A CPU indicada pelo numero entrou no estado executando neste tick.");
         ImGui::Text("Circulo Vermelho com ID na linha da CPU: A CPU indicada pelo numero ficou sem tarefa e passou para o estado desligada neste tick.");
+        ImGui::Text("SERVIDORES E TAREFAS APERIODICAS:");
+        ImGui::Text("Servidor Executando: Preenchimento pontilhado preto, borda dupla preta e letra 'S' no centro.");
+        ImGui::Text("Tarefa Aperiodica Executando: Letra 'A' no centro.");
+        ImGui::Text("Tarefa Esporadica Executando: Letra 'E' no centro.");
 
         //permite scrollar mais pra baixo para ver a legenda
         float altBaixo = ImGui::GetMainViewport()->Size.y * 0.32f;

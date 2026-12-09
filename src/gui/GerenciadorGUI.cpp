@@ -458,6 +458,13 @@ void GerenciadorGUI::renderizar()
 // Carrega o arquivo colocado pelo usuario no PainelConfiguracao
 void GerenciadorGUI::carregarArquivoEncontrado()
 {
+	std::vector<TarefaGUI> backupTarefasGUI = m_tarefas;
+	std::vector<Tarefa> backupTarefasMotor = (m_motor != nullptr) ? m_motor->getTarefas() : std::vector<Tarefa>{};
+	int backupCPUs = m_quantidadeCPUs;
+	int backupQuantum = m_quantum;
+	std::string backupAlgoritmo = m_algoritmo;
+	int backupAlgoritmoSel = m_algoritmoSelecionado;
+
 	// Try catch pra impedir que um erro de leitura estrague tudo
 	try
 	{
@@ -520,7 +527,6 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 			tGUI.prioridade = t.getPrioridade();
 
 			// Novas informacoes pertinentes ao projeto B
-
 			tGUI.periodicidade = t.getPeriodicidade();
 			tGUI.tipoServidor = t.getTipoServidor();
 			tGUI.tarefaServidor = t.ehServidor();
@@ -531,17 +537,13 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 			// Se a cor do arquivo for invalida coloca uma qualquer da paleta
 			if (corValida.empty() || corValida == "\0" || corValida == "null")
 			{
-				// Cor aleatoria
 				corValida = paletaCores[i % paletaCores.size()];
 			}
 			strncpy(tGUI.cor, corValida.c_str(), sizeof(tGUI.cor) - 1);
 			tGUI.cor[sizeof(tGUI.cor) - 1] = '\0';
 
-			// As tarefas devem sao inseridas no vetor de tarefas
 			m_tarefas.push_back(tGUI);
 		}
-
-
 
 		// Prepara os parametros no motor
 		m_tickAtual = 0;
@@ -555,23 +557,39 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 		}
 		else
 		{
-			// Chama atualizarTarefasNaEngine para o validarTarefas() garantir que as tarefas estao boas
-			// e repassar os dados de m_tarefas para o motor antes de simular
 			atualizarTarefasNaEngine();
 
-			// Reinicio da simulacao
 			m_motor->resetSimulacao();
 			m_motor->executaTempoReal();
 
 			sincronizarComEngine();
 
-			// Registra sucesso no console de logs
 			registrarLog(TipoLog::INFO, "Arquivo '" + caminhoArquivo + "' carregado com sucesso (" + std::to_string(m_tarefas.size()) + " tarefas).");
 		}
 	}
 	catch (const std::exception& e)
 	{
-		// Registra erro no console de logs caso o arquivo nao exista ou possua sintaxe invalida
+		// Restaura o estado anterior para nao apagar a tela caso o arquivo seja invalido
+		m_tarefas = backupTarefasGUI;
+		m_quantidadeCPUs = backupCPUs;
+		m_quantidadeCPUsAnterior = backupCPUs;
+		m_quantum = backupQuantum;
+		m_quantumAnterior = backupQuantum;
+		m_algoritmo = backupAlgoritmo;
+		m_algoritmoSelecionado = backupAlgoritmoSel;
+		m_algoritmoAnterior = backupAlgoritmoSel;
+
+		if (m_motor != nullptr)
+		{
+			m_motor->limparTarefas();
+			for (const auto& t : backupTarefasMotor)
+			{
+				m_motor->addTarefa(t);
+			}
+			m_motor->setQuantidadeCPUs(m_quantidadeCPUs);
+			m_motor->setQuantum(m_quantum);
+		}
+
 		registrarLog(TipoLog::ERRO, "Falha ao carregar arquivo '" + caminhoArquivo + "': " + std::string(e.what()));
 	}
 }
@@ -740,7 +758,7 @@ void GerenciadorGUI::sincronizarComEngine()
 				}
 			}
 
-			if (executandoSim)	// Se esta na lista de tarefas executando.... obviamente esta executando
+			if (executandoSim || tMotor.getEstado() == EstadoTarefa::EXECUTANDO)	// Se esta na lista de tarefas executando.... obviamente esta executando
 			{
 				t.estado = EstadoTarefa::EXECUTANDO;
 			}
@@ -833,6 +851,11 @@ void GerenciadorGUI::screenShotAvancada()
 		svg << "<pattern id=\"hachura_" << idCor << "\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\">\n";
 		svg << "<rect width=\"10\" height=\"10\" fill=\"#000000\"/>\n"; // Fundo preto do estado suspenso
 		svg << "<line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"10\" stroke=\"" << corHex << "\" stroke-width=\"3\"/>\n";
+		svg << "</pattern>\n";
+		// Padrao pontilhado preto para servidores em execucao
+		svg << "<pattern id=\"servidor_" << idCor << "\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\">\n";
+		svg << "<rect width=\"10\" height=\"10\" fill=\"" << corHex << "\"/>\n";
+		svg << "<circle cx=\"5\" cy=\"5\" r=\"1.8\" fill=\"#000000\" fill-opacity=\"0.82\"/>\n";
 		svg << "</pattern>\n";
 	}
 	svg << "</defs>\n";
@@ -949,19 +972,35 @@ void GerenciadorGUI::screenShotAvancada()
 
 			if (snapCerto->estado == EstadoTarefa::EXECUTANDO)
 			{
-				svg << "<rect x=\"" << x << "\" y=\"" << y << "\" width=\"" << larguraTick << "\" height=\"" << alturaLinha 
-					<< "\" fill=\"" << corHex << "\" stroke=\"#000000\" stroke-width=\"1\"/>\n";
+				if (t_Ord[i].tarefaServidor)
+				{
+					// Retangulo com padrao pontilhado preto e borda dupla espessa preta
+					svg << "<rect x=\"" << x << "\" y=\"" << y << "\" width=\"" << larguraTick << "\" height=\"" << alturaLinha
+						<< "\" fill=\"url(#servidor_" << idCor << ")\" stroke=\"#000000\" stroke-width=\"3\"/>\n";
+					svg << "<rect x=\"" << (x + 4.0f) << "\" y=\"" << (y + 4.0f) << "\" width=\"" << (larguraTick - 8.0f) << "\" height=\"" << (alturaLinha - 8.0f)
+						<< "\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.5\"/>\n";
+				}
+				else
+				{
+					svg << "<rect x=\"" << x << "\" y=\"" << y << "\" width=\"" << larguraTick << "\" height=\"" << alturaLinha
+						<< "\" fill=\"" << corHex << "\" stroke=\"#000000\" stroke-width=\"1\"/>\n";
+				}
 
-				if (t_Ord[i].periodicidade == TipoTarefa::APERIODICA)
+				const char* letraTipo = nullptr;
+				if (t_Ord[i].tarefaServidor)
+					letraTipo = "S";
+				else if (t_Ord[i].periodicidade == TipoTarefa::APERIODICA || t_Ord[i].periodo == 0)
+					letraTipo = "A";
+				else if (t_Ord[i].periodicidade == TipoTarefa::ESPORADICA || t_Ord[i].periodo < 0)
+					letraTipo = "E";
+
+				if (letraTipo != nullptr)
 				{
 					float cx = x + (larguraTick * 0.5f);
-					float cy = y + (alturaLinha * 0.5f);
-					float r = 6.0f;
-					svg << "<polygon points=\"" << cx << "," << (cy - r) << " "
-						<< (cx + r) << "," << cy << " "
-						<< cx << "," << (cy + r) << " "
-						<< (cx - r) << "," << cy
-						<< "\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.5\"/>\n";
+					float cy = y + (alturaLinha * 0.5f) + 5.0f;
+					svg << "<text x=\"" << cx << "\" y=\"" << cy
+						<< "\" text-anchor=\"middle\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"0.7\" paint-order=\"stroke\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"bold\">"
+						<< letraTipo << "</text>\n";
 				}
 			}
 			else if (snapCerto->estado == EstadoTarefa::PRONTA)
@@ -1324,6 +1363,44 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 		}
 	}
 
+	// Sincroniza flag e tipo de servidor pelo prefixo do ID (caso tenha sido adicionado/editado manualmente na tabela)
+	if (t.id.size() >= 2)
+	{
+		char c0 = static_cast<char>(std::toupper(static_cast<unsigned char>(t.id[0])));
+		char c1 = static_cast<char>(std::toupper(static_cast<unsigned char>(t.id[1])));
+
+		if (c0 == 'P' && c1 == 'S')
+		{
+			t.tarefaServidor = true;
+			t.tipoServidor = TipoServidor::PS;
+		}
+		else if (c0 == 'D' && c1 == 'S')
+		{
+			t.tarefaServidor = true;
+			t.tipoServidor = TipoServidor::DS;
+		}
+		else if (c0 == 'B' && c1 == 'S')
+		{
+			t.tarefaServidor = true;
+			t.tipoServidor = TipoServidor::BS;
+		}
+		else if (c0 == 'S' && c1 == 'S')
+		{
+			t.tarefaServidor = true;
+			t.tipoServidor = TipoServidor::SS;
+		}
+		else
+		{
+			t.tarefaServidor = false;
+			t.tipoServidor = TipoServidor::NENHUM;
+		}
+	}
+	else
+	{
+		t.tarefaServidor = false;
+		t.tipoServidor = TipoServidor::NENHUM;
+	}
+
 	if (t.duracao <= 0) // DURACAO NAO POSITIVA EH PROIBIDA
 	{
 		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Duracao invalida (" + std::to_string(t.duracao) + "). Ajustada para 1.");
@@ -1351,6 +1428,23 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 			notificarEErro(origem + " - Tarefa " + t.id + ": Tarefa esporadica precisa ter pelo menos um instante.");
 			teveCorrecao = true;
 		}
+
+		// Mantem no maximo 100 instantes validados
+		if (instantes.size() > 100)
+		{
+			instantes.resize(100);
+			teveCorrecao = true;
+		}
+
+		// Atualiza a string da GUI caso tenha sido truncada em 100 instantes
+		std::string instantesLimitados;
+		for (size_t i = 0; i < instantes.size(); i++)
+		{
+			if (i > 0) instantesLimitados += ",";
+			instantesLimitados += std::to_string(instantes[i]);
+		}
+		t.stringInstantes = instantesLimitados;
+
 		for (size_t i = 0; i + 1 < instantes.size(); i++)
 		{
 			// Verificacao da positividade dos instantes
@@ -1370,10 +1464,16 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 		}
 	}
 
-	if (t.prazo <= 0)	// Prazo nao positivo nao eh permitido
+	if (t.periodo > 0 && t.prazo <= 0) // Apenas periodicas exigem prazo > 0
 	{
 		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Prazo invalido (" + std::to_string(t.prazo) + "). Ajustado para 1.");
 		t.prazo = 1;
+		teveCorrecao = true;
+	}
+	else if (t.periodo <= 0 && t.prazo < 0) // Aperiodica/esporadica pode ter prazo 0 (sem deadline), mas nao negativo
+	{
+		registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Prazo negativo (" + std::to_string(t.prazo) + "). Ajustado para 0.");
+		t.prazo = 0;
 		teveCorrecao = true;
 	}
 
