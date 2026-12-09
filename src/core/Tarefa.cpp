@@ -59,7 +59,7 @@ Tarefa::Tarefa(int ingressoMaximo)
 	prioridade=-1; //caso o algoritmo utilize o proprio calcula
 
 	snapshot.quantidadeExecucoes=0;
-	snapshot.proximoDeadline=ingresso+prazo;
+	snapshot.proximoDeadline=ingresso+prazo-1;
 	snapshot.proximaLiberacao=ingresso;
 	snapshot.deadlinesPerdidas=0;
 	snapshot.tempoEspera=0;
@@ -116,7 +116,7 @@ void Tarefa::inicializacaoGenerica(std::string id, int duracao, int periodo, int
 	if (periodo >= 0)
 	{
 		snapshot.proximaLiberacao = ingresso;
-		snapshot.proximoDeadline = ingresso + prazo;
+		snapshot.proximoDeadline = ingresso + prazo-1;
 	}
 	else
 	{
@@ -125,7 +125,7 @@ void Tarefa::inicializacaoGenerica(std::string id, int duracao, int periodo, int
 			snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
 			snapshot.indiceEventoEsporadico = 1;
 		}
-		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
+		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo-1;
 	}
 
 	snapshot.quantidadeExecucoes = 0;
@@ -159,14 +159,14 @@ void Tarefa::resetaTarefa()
 	if (periodo >= 0)
 	{
 		snapshot.proximaLiberacao = ingresso;
-		snapshot.proximoDeadline = ingresso + prazo;
+		snapshot.proximoDeadline = ingresso + prazo-1;
 	}
 	else
 	{
 		if (!instantesEsporadicos.empty())
 		{
 			snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
-			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
+			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo-1;
 			snapshot.indiceEventoEsporadico = 1;
 		}
 	}
@@ -212,7 +212,7 @@ void Tarefa::preparaProximaExecucao(int tickAtual)
 	}
 
 	//atualiza o proximo deadline
-	snapshot.proximoDeadline=snapshot.proximaLiberacao+prazo;
+	snapshot.proximoDeadline=snapshot.proximaLiberacao+prazo-1;
 }
 
 //inicializa o numero aleatorio usado pro desempate de cada tarefa
@@ -308,7 +308,7 @@ void Tarefa::aplicarReposicoes(int tickAtual)
 
 	if (snapshot.capacidadeAtual > 0 && (estavaZerado || snapshot.inicioIntervaloAtivo == -1))
 	{
-		snapshot.proximoDeadline = tickAtual + prazo;
+		snapshot.proximoDeadline = tickAtual + prazo-1;
 	}
 }
 
@@ -324,7 +324,7 @@ void Tarefa::atualizarJanelaServidor(int tickAtual)
 	{
 		snapshot.capacidadeAtual = duracao;
 		snapshot.proximaLiberacao = tickAtual;
-		snapshot.proximoDeadline = tickAtual + prazo;
+		snapshot.proximoDeadline = tickAtual + prazo-1;
 	}
 }
 
