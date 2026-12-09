@@ -332,6 +332,11 @@ public:
 
 						++it;
 					}
+
+					if (instantesEsporadicos.size() > 100)
+					{
+						notificarEErro("Linha " + std::to_string(numeroLinha) + ": Tarefa '" + id + "' excedeu o limite maximo de 100 instantes esporadicos (" + std::to_string(instantesEsporadicos.size()) + " informados).");
+					}
 				}
 				std::sort(instantesEsporadicos.begin(), instantesEsporadicos.end());
 				
@@ -382,6 +387,15 @@ public:
 		}
 		std::sort(vetorSaida.begin(), vetorSaida.end());
 
+		if (vetorSaida.size() > 100)
+		{
+			GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::AVISO,
+				"Tarefa " + idTarefa + ": Limite maximo de 100 instantes esporadicos excedido (" + std::to_string(vetorSaida.size()) + "). Apenas os 100 primeiros serao considerados.");
+			vetorSaida.resize(100);
+		}
+
 		return vetorSaida;
 	}
 };
+
+

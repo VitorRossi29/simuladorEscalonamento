@@ -17,6 +17,9 @@ private:
 	int quantum;
 	std::vector<EventoGantt> eventosDesempatePendentes; //usado para registrar desempates
 
+	// Dentro da secao private de MotorSimulacao:
+	std::vector<Tarefa*> aperiodicasAtendidasNoTick;
+
 	enum class EstadoSimulacao
 	{
 		PAUSADA,
