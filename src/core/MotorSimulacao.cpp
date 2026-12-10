@@ -717,11 +717,13 @@ bool MotorSimulacao::verificaEscalabilidade(const std::vector<Tarefa>& conjunto)
 			return true;
 		}
 
+		double uOutrosServidores = Us - (U_ds + U_ss); // Polling Server equivale a tarefa periodica comum
+
 		// Deferrable Server (DS) - Eq. [19] (p. 53) multiplicada por m
 		if (temDS)
 		{
-			double uOutrosServidores = Us - U_ds;
-			double termoLog = (U_ds + 2.0) / (2.0 * U_ds + 1.0);
+			double uDinamico = U_ds + U_ss;
+			double termoLog = (uDinamico + 2.0) / (2.0 * uDinamico + 1.0);
 			if (termoLog <= 0.0)
 				return false;
 
@@ -732,7 +734,6 @@ bool MotorSimulacao::verificaEscalabilidade(const std::vector<Tarefa>& conjunto)
 		// Sporadic Server (SS) - Eq. [20] (p. 55) multiplicada por m
 		if (temSS)
 		{
-			double uOutrosServidores = Us - U_ss;
 			double limiteSS = m * std::log(2.0 / (U_ss + 1.0));
 			return (Up + uOutrosServidores) <= limiteSS;
 		}
