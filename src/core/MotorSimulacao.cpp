@@ -215,74 +215,7 @@ std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
 	}
 
 	return tarefasEscolhidas;
-
-	return tarefasEscolhidas;
 }
-
-//prepara um vetor com as tarefas mais prioritarias prontas para executar, tamanho maximo eh o numero de CPUs
-/*
-std::vector<Tarefa*> MotorSimulacao::achaProxima(int quantCPUs)
-{
-	std::vector<Tarefa*> filaProntasPeriodicas;
-	std::vector<Tarefa*> filaProntasAperiodicas;
-
-	// Montagem e ordenacaoda fila de aperiodicas
-
-	//encontra a tarefa com maior prioridade que esteja pronta para executar
-	for (Tarefa& tarefa:tarefas)
-	{
-
-		//muda o estado da tarefa se estiver pronta para executar
-		if (tarefa.getProximaLiberacao() <= tickAtual && tarefa.getTempoRestante() > 0)
-		{
-			tarefa.setEstado(EstadoTarefa::PRONTA);
-			if(tarefa.getPeriodicidade() == TipoTarefa::PERIODICA)
-				filaProntasPeriodicas.push_back(&tarefa);
-			else
-				filaProntasAperiodicas.push_back(&tarefa);
-		}
-	}
-
-	//ordena com a funcao de comparacao as tarefas mais prioritarias de forma decrescente com base no algoritmo atual utilizando funcao lambda
-	if(algoritmoSelecionado==TipoAlgoritmo::RATE_MONOTONIC)
-	{
-		// Fila das periodicas
-		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
-		{
-			return comparaRM(a, b);
-		});
-
-		// Fila das aperiodicas
-		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
-		{
-			return comparaRM(a, b);
-		});
-	}
-
-	else if(algoritmoSelecionado==TipoAlgoritmo::EARLIEST_DEADLINE_FIRST)
-	{
-		// Fila das periodicas
-		std::sort(filaProntasPeriodicas.begin(), filaProntasPeriodicas.end(), [this](const Tarefa* a, const Tarefa* b)
-		{
-			return comparaEDF(a, b);
-		});
-
-		// Fila das aperiodicas
-		std::sort(filaProntasAperiodicas.begin(), filaProntasAperiodicas.end(), [this](const Tarefa* a, const Tarefa* b)
-		{
-			return comparaRM(a, b);
-		});
-	}
-
-	//limita o vetor para retornar apenas a quantidade maxima de CPUs disponiveis
-	if (filaProntasPeriodicas.size()>(quantCPUs))
-	{
-		filaProntasPeriodicas.resize(quantCPUs);
-	}
-
-	return filaProntasPeriodicas;
-}
-*/
 
 bool MotorSimulacao::processarEscolhaServidor(Tarefa* servidor, bool existeAperiodica)
 {
@@ -415,15 +348,68 @@ Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPriori
 	historicoAtual.eventos=std::move(eventosDesempatePendentes);
 	eventosDesempatePendentes.clear();
 
-	//tarefa ingressou
-	for (const Tarefa& tarefa:tarefas)
+	// Enfileira novas ativacoes esporadicas que chegam neste tick (sem descartar sobrepostas)
+	for (Tarefa& tarefa : tarefas)
 	{
-		if (tarefa.getEstado()!=EstadoTarefa::TERMINADA && tarefa.getProximaLiberacao()==tickAtual)
+		if (tarefa.getEstado() != EstadoTarefa::TERMINADA && tarefa.getPeriodicidade() == TipoTarefa::ESPORADICA)
 		{
-			EventoGantt ingresso;
-			ingresso.tipo=TipoEvento::INGRESSO;
-			ingresso.idTarefa=tarefa.getId();
-			historicoAtual.eventos.push_back(ingresso);
+			tarefa.verificarChegadasEsporadicas(tickAtual);
+		}
+	}
+
+	//tarefa ingressou
+	for (const Tarefa& tarefa : tarefas)
+	{
+		if (tarefa.getEstado() != EstadoTarefa::TERMINADA)
+		{
+			if (tarefa.getPeriodicidade() == TipoTarefa::ESPORADICA)
+			{
+				for (const auto& inst : tarefa.getSnapshot().filaInstanciasEsporadicas)
+				{
+					if (inst.liberacao == tickAtual)
+					{
+						EventoGantt ingresso;
+						ingresso.tipo = TipoEvento::INGRESSO;
+						ingresso.idTarefa = tarefa.getId();
+						historicoAtual.eventos.push_back(ingresso);
+					}
+				}
+			}
+			else if (tarefa.getProximaLiberacao() == tickAtual)
+			{
+				EventoGantt ingresso;
+				ingresso.tipo = TipoEvento::INGRESSO;
+				ingresso.idTarefa = tarefa.getId();
+				historicoAtual.eventos.push_back(ingresso);
+			}
+		}
+	}
+
+	// Verifica estouro de deadline no inicio do tick (antes de executar o intervalo [tickAtual, tickAtual+1))
+	for (Tarefa& tarefa : tarefas)
+	{
+		if (tarefa.getEstado() == EstadoTarefa::TERMINADA || tarefa.ehServidor())
+		{
+			continue;
+		}
+
+		bool estourouEsporadica = tarefa.verificarDeadlinesEsporadicas(tickAtual);
+		bool estourouPadrao = (tarefa.getPeriodicidade() != TipoTarefa::ESPORADICA &&
+			tarefa.getPrazo() > 0 &&
+			tickAtual == tarefa.getProximoDeadline() &&
+			tarefa.getTempoRestante() > 0);
+
+		if (estourouEsporadica || estourouPadrao)
+		{
+			tarefa.setEstado(EstadoTarefa::DEADLINE_PERDIDA);
+			historicoAtual.idDeadlinesPerdidas.push_back(tarefa.getId());
+
+			EventoGantt stouro;
+			stouro.tipo = TipoEvento::DEADLINE_STOURO;
+			stouro.idTarefa = tarefa.getId();
+			historicoAtual.eventos.push_back(stouro);
+
+			++tarefa; //incrementa numero de deadlines perdidas
 		}
 	}
 
@@ -523,21 +509,7 @@ Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPriori
 			continue;
 		}
 
-		//verifica deadlines perdidas (apenas para tarefas que possuem deadline > 0)
-		if (tarefa.getPrazo() > 0 && tarefa.getProximoDeadline() == tickAtual && tarefa.getTempoRestante() > 0)
-		{
-			tarefa.setEstado(EstadoTarefa::DEADLINE_PERDIDA);
-			historicoAtual.idDeadlinesPerdidas.push_back(tarefa.getId());
-
-			EventoGantt stouro;
-			stouro.tipo=TipoEvento::DEADLINE_STOURO;
-			stouro.idTarefa=tarefa.getId();
-			historicoAtual.eventos.push_back(stouro);
-
-			++tarefa; //incrementa numero de deadlines perdidas
-		}
-		//verifica conclusao do período/instancia atual
-		else if (tarefa.getTempoRestante()==0)
+		if (tarefa.getTempoRestante()==0)
 		{
 			tarefa++; //incrementa quantidade de execucoes concluidas
 
@@ -590,9 +562,10 @@ Historico MotorSimulacao::passoSimulacao(std::vector<Tarefa*> tarefasMaiorPriori
 	}
 
 	//atualiza a tarefa quando terminar um ciclo
-	for (Tarefa& tarefa:tarefas)
+	for (Tarefa& tarefa : tarefas)
 	{
-		if (tarefa.getEstado()==EstadoTarefa::SUSPENSA && tarefa.getTempoRestante()==0)
+		if (tarefa.getTempoRestante() == 0 &&
+			(tarefa.getEstado() == EstadoTarefa::SUSPENSA || tarefa.getEstado() == EstadoTarefa::PRONTA))
 		{
 			tarefa.preparaProximaExecucao(tickAtual);
 		}

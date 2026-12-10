@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <deque>
 
 enum class EstadoTarefa
 {
@@ -36,6 +37,15 @@ enum class TipoAlgoritmo
 	OUTRO
 };
 
+// Struct para as instancias das tarefas esporadicas
+struct InstanciaEsporadica
+{
+	int liberacao;
+	int tempoRestante;
+	int proximoDeadline;
+	bool deadlinePerdida;
+};
+
 struct SnapshotTarefaMotor
 {
 	int tempoRestante; //duracao total menos quanto ja executou
@@ -61,6 +71,7 @@ struct SnapshotTarefaMotor
 	// Informacoes para tarefas aperiodicas
 
 	int indiceEventoEsporadico;
+	std::deque<InstanciaEsporadica> filaInstanciasEsporadicas;	// Parte dinamica sobre as instancias esporadicas
 };
 
 class Tarefa
@@ -83,6 +94,7 @@ private:
 
 	TipoTarefa periodicidade;
 
+	// Parte estaticas dos instantes das tarefas esporadicas
 	std::vector<int> instantesEsporadicos; // Não deve ser referência
 
 	//dinamicos
@@ -108,7 +120,12 @@ public:
 	int getProximoInstanteEsporadico();
 
 	//sobrecargas para modificar facilmente
-	void operator--(int) { snapshot.tempoRestante--; }
+	void operator--(int)
+	{
+		snapshot.tempoRestante--;
+		if (!snapshot.filaInstanciasEsporadicas.empty())
+			snapshot.filaInstanciasEsporadicas.front().tempoRestante = snapshot.tempoRestante;
+	}
 	void operator++(int) { snapshot.quantidadeExecucoes++; }
 	void operator++() { snapshot.deadlinesPerdidas++; }
 	void operator+=(int tempo) { snapshot.tempoEspera += tempo; }
@@ -162,6 +179,9 @@ public:
 	void atualizarJanelaServidor(int tickAtual);
 	int getIdPronto() const { return idPronto; }
 	void incrementarIdPronto() { idPronto++; }
+
+	void verificarChegadasEsporadicas(int tickAtual);
+	bool verificarDeadlinesEsporadicas(int tickAtual);
 };
 
 

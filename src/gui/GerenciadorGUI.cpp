@@ -1055,8 +1055,10 @@ void GerenciadorGUI::screenShotAvancada()
 			}
 			else if (ev.tipo == TipoEvento::DEADLINE_STOURO)
 			{
-				svg << "<line x1=\"" << (x + 4.0f) << "\" y1=\"" << (y + 4.0f) << "\" x2=\"" << (x + larguraTick - 4.0f) << "\" y2=\"" << (y + alturaLinha - 4.0f) << "\" stroke=\"#FF0000\" stroke-width=\"2\"/>\n";
-				svg << "<line x1=\"" << (x + larguraTick - 4.0f) << "\" y1=\"" << (y + 4.0f) << "\" x2=\"" << (x + 4.0f) << "\" y2=\"" << (y + alturaLinha - 4.0f) << "\" stroke=\"#FF0000\" stroke-width=\"2\"/>\n";
+				float raioX = 10.0f;
+				float yCentro = y + (alturaLinha * 0.5f);
+				svg << "<line x1=\"" << (x - raioX) << "\" y1=\"" << (yCentro - raioX) << "\" x2=\"" << (x + raioX) << "\" y2=\"" << (yCentro + raioX) << "\" stroke=\"#FF0000\" stroke-width=\"2.5\"/>\n";
+				svg << "<line x1=\"" << (x + raioX) << "\" y1=\"" << (yCentro - raioX) << "\" x2=\"" << (x - raioX) << "\" y2=\"" << (yCentro + raioX) << "\" stroke=\"#FF0000\" stroke-width=\"2.5\"/>\n";
 			}
 			else if (ev.tipo == TipoEvento::SORTEIO_DESEMPATE)
 			{
@@ -1076,6 +1078,8 @@ void GerenciadorGUI::screenShotAvancada()
 
 	svg << "</svg>\n";
 	svg.close();
+
+	registrarLog(TipoLog::INFO, "Imagem " + prefixo + "_" + std::to_string(contador-1) + extensao + " criada com sucesso.");
 
 	m_solicitarExportacao = false;
 }

@@ -474,9 +474,11 @@ void PainelGraficoGantt::desenharEventosESinais(ImDrawList* listaDesenhos, ImVec
             }
             if (eventoDaVez.tipo == TipoEvento::DEADLINE_STOURO)
             {
-                // Desenha um X vermelho
-                listaDesenhos->AddLine(pMin, pMax, IM_COL32(255, 0, 0, 255), 2.0f);
-                listaDesenhos->AddLine(ImVec2(pMin.x + m_larguraTick, pMin.y), ImVec2(pMax.x - m_larguraTick, pMax.y), IM_COL32(255, 0, 0, 255), 2.0f);
+                // Desenha um X vermelho centralizado exatamente na linha vertical do instante t (xMin)
+                float raioX = 10.0f;
+                float yCentro = yMin + (m_alturaLinha * 0.5f);
+                listaDesenhos->AddLine(ImVec2(xMin - raioX, yCentro - raioX), ImVec2(xMin + raioX, yCentro + raioX), IM_COL32(255, 0, 0, 255), 2.5f);
+                listaDesenhos->AddLine(ImVec2(xMin + raioX, yCentro - raioX), ImVec2(xMin - raioX, yCentro + raioX), IM_COL32(255, 0, 0, 255), 2.5f);
             }
             if (eventoDaVez.tipo == TipoEvento::SORTEIO_DESEMPATE)
             {
@@ -889,7 +891,7 @@ void PainelGraficoGantt::renderizar()
         ImGui::Text("EVENTOS DE ESCALONAMENTO:");
         ImGui::Text("Ingresso: Quando uma tarefa entra na fila de prontos, aparece uma seta verde para baixo");
         ImGui::Text("Conclusao: Quando uma tarefa conclui um ciclo de execucao, aparece uma seta azul para cima.");
-        ImGui::Text("Estouro de Deadline: Quando uma tarefa perde seu prazo, aparece um X vermelho.");
+        ImGui::Text("Estouro de Deadline: Quando uma tarefa perde seu prazo, aparece um X vermelho sobre a linha do instante.");
         ImGui::Text("Sorteio de Desempate: Quando ocorre um sorteio para definir qual tarefa sera executada, aparece um circulo amarelo!");
         ImGui::Text("SINAIS DE ESTADO DA CPU:");
         ImGui::Text("Circulo Verde com ID na linha da CPU: A CPU indicada pelo numero entrou no estado executando neste tick.");

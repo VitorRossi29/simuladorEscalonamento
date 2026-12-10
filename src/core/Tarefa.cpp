@@ -59,7 +59,7 @@ Tarefa::Tarefa(int ingressoMaximo)
 	prioridade=-1; //caso o algoritmo utilize o proprio calcula
 
 	snapshot.quantidadeExecucoes=0;
-	snapshot.proximoDeadline=ingresso+prazo-1;
+	snapshot.proximoDeadline = ingresso + prazo;
 	snapshot.proximaLiberacao=ingresso;
 	snapshot.deadlinesPerdidas=0;
 	snapshot.tempoEspera=0;
@@ -113,24 +113,33 @@ void Tarefa::inicializacaoGenerica(std::string id, int duracao, int periodo, int
 		tarefaServidor = false;
 	}
 
-	if (periodo >= 0)
+	snapshot.filaInstanciasEsporadicas.clear();
+
+	if (periodo >= 0)	// Tarefas periodicas e aperiodicas
 	{
 		snapshot.proximaLiberacao = ingresso;
-		snapshot.proximoDeadline = ingresso + prazo-1;
+		snapshot.proximoDeadline = ingresso + prazo;
 	}
-	else
+	else // Tarefas esporadicas
 	{
 		if (!instantesEsporadicos.empty())
 		{
 			snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
+			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
 			snapshot.indiceEventoEsporadico = 1;
+			snapshot.filaInstanciasEsporadicas.push_back({
+				snapshot.proximaLiberacao,
+				duracao,
+				snapshot.proximoDeadline,
+				false
+				});
 		}
-		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo-1;
 	}
 
 	snapshot.quantidadeExecucoes = 0;
 	snapshot.deadlinesPerdidas = 0;
 	snapshot.tempoEspera = 0;
+	snapshot.tempoRestante = duracao;
 	snapshot.tempoRestante = duracao;
 	snapshot.estado = EstadoTarefa::NOVA;
 
@@ -152,27 +161,35 @@ Tarefa::~Tarefa()
 }
 
 //reseta os atributos dinamicos
+//reseta os atributos dinamicos
 void Tarefa::resetaTarefa()
 {
-	snapshot.tempoRestante=duracao;
-	
+	snapshot.tempoRestante = duracao;
+	snapshot.filaInstanciasEsporadicas.clear();
+
 	if (periodo >= 0)
 	{
 		snapshot.proximaLiberacao = ingresso;
-		snapshot.proximoDeadline = ingresso + prazo-1;
+		snapshot.proximoDeadline = ingresso + prazo;
 	}
 	else
 	{
 		if (!instantesEsporadicos.empty())
 		{
 			snapshot.proximaLiberacao = ingresso + instantesEsporadicos[0];
-			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo-1;
+			snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
 			snapshot.indiceEventoEsporadico = 1;
+			snapshot.filaInstanciasEsporadicas.push_back({
+				snapshot.proximaLiberacao,
+				duracao,
+				snapshot.proximoDeadline,
+				false
+				});
 		}
 	}
-	snapshot.deadlinesPerdidas=0;
-	snapshot.tempoEspera=0;
-	snapshot.quantidadeExecucoes=0;
+	snapshot.deadlinesPerdidas = 0;
+	snapshot.tempoEspera = 0;
+	snapshot.quantidadeExecucoes = 0;
 
 	// Questoes de servidores esporadicos
 	snapshot.inicioIntervaloAtivo = -1;
@@ -183,36 +200,58 @@ void Tarefa::resetaTarefa()
 	snapshot.idTarefaAtendida = "";
 	snapshot.reposicoesAgendadas.clear();
 
-	snapshot.estado=EstadoTarefa::NOVA;
+	snapshot.estado = EstadoTarefa::NOVA;
 }
 
 //usado quando termina uma execucao
 void Tarefa::preparaProximaExecucao(int tickAtual)
 {
-	//reseta a duracao para proxima execucao
-	snapshot.tempoRestante=duracao;
-
-	//impede acumulo de liberacoes do passado se a tarefa esteve suspensa
-	while (getProximaLiberacao()<=tickAtual)
+	if (periodicidade == TipoTarefa::PERIODICA)
 	{
-		if(periodicidade == TipoTarefa::PERIODICA)
-			snapshot.proximaLiberacao+=periodo;
-		else if (periodicidade == TipoTarefa::ESPORADICA)
+		//reseta a duracao para proxima execucao
+		snapshot.tempoRestante = duracao;
+
+		//impede acumulo de liberacoes do passado se a tarefa esteve suspensa
+		while (getProximaLiberacao() <= tickAtual)
 		{
-			if (restaInstantes())
-			{
-				snapshot.proximaLiberacao = ingresso + getProximoInstanteEsporadico();
-			}
-			else
-			{
-				snapshot.estado = EstadoTarefa::TERMINADA;
-				break;
-			}
+			snapshot.proximaLiberacao += periodo;
+		}
+
+		//atualiza o proximo deadline
+		snapshot.proximoDeadline = snapshot.proximaLiberacao + prazo;
+	}
+	else if (periodicidade == TipoTarefa::ESPORADICA)
+	{
+		// Remove o job que acabou de concluir
+		if (!snapshot.filaInstanciasEsporadicas.empty())
+		{
+			snapshot.filaInstanciasEsporadicas.pop_front();
+		}
+
+		// Se ha outro job ja enfileirado (ativacao que chegou enquanto a anterior rodava), assume imediatamente
+		if (!snapshot.filaInstanciasEsporadicas.empty())
+		{
+			const auto& prox = snapshot.filaInstanciasEsporadicas.front();
+			snapshot.proximaLiberacao = prox.liberacao;
+			snapshot.tempoRestante = prox.tempoRestante;
+			snapshot.proximoDeadline = prox.proximoDeadline;
+			snapshot.estado = EstadoTarefa::PRONTA;
+		}
+		else if (restaInstantes())
+		{
+			// Ainda nao chegou a proxima ativacao: prepara o proximo instante futuro
+			int proxLib = ingresso + getProximoInstanteEsporadico();
+			int proxDl = (prazo > 0) ? (proxLib + prazo) : -1;
+			snapshot.proximaLiberacao = proxLib;
+			snapshot.tempoRestante = duracao;
+			snapshot.proximoDeadline = proxDl;
+			snapshot.filaInstanciasEsporadicas.push_back({ proxLib, duracao, proxDl, false });
+		}
+		else
+		{
+			snapshot.estado = EstadoTarefa::TERMINADA;
 		}
 	}
-
-	//atualiza o proximo deadline
-	snapshot.proximoDeadline=snapshot.proximaLiberacao+prazo-1;
 }
 
 //inicializa o numero aleatorio usado pro desempate de cada tarefa
@@ -308,7 +347,7 @@ void Tarefa::aplicarReposicoes(int tickAtual)
 
 	if (snapshot.capacidadeAtual > 0 && (estavaZerado || snapshot.inicioIntervaloAtivo == -1))
 	{
-		snapshot.proximoDeadline = tickAtual + prazo-1;
+		snapshot.proximoDeadline = tickAtual + prazo;
 	}
 }
 
@@ -324,7 +363,51 @@ void Tarefa::atualizarJanelaServidor(int tickAtual)
 	{
 		snapshot.capacidadeAtual = duracao;
 		snapshot.proximaLiberacao = tickAtual;
-		snapshot.proximoDeadline = tickAtual + prazo-1;
+		snapshot.proximoDeadline = tickAtual + prazo;
 	}
 }
 
+// Enfileira novas ativacoes esporadicas que chegam exatamente em tickAtual (mesmo se a anterior ainda estiver pendente)
+void Tarefa::verificarChegadasEsporadicas(int tickAtual)
+{
+	if (periodicidade != TipoTarefa::ESPORADICA)
+		return;
+
+	while (restaInstantes() && (ingresso + instantesEsporadicos[snapshot.indiceEventoEsporadico]) <= tickAtual)
+	{
+		int lib = ingresso + getProximoInstanteEsporadico();
+		int dl = (prazo > 0) ? (lib + prazo) : -1;
+
+		snapshot.filaInstanciasEsporadicas.push_back({ lib, duracao, dl, false });
+
+		// Se a fila estava vazia (tarefa estava suspensa aguardando esta ativacao), atualiza o job ativo atual
+		if (snapshot.filaInstanciasEsporadicas.size() == 1)
+		{
+			snapshot.proximaLiberacao = lib;
+			snapshot.proximoDeadline = dl;
+			snapshot.tempoRestante = duracao;
+			if (snapshot.estado == EstadoTarefa::SUSPENSA)
+			{
+				snapshot.estado = EstadoTarefa::PRONTA;
+			}
+		}
+	}
+}
+
+// Verifica estouro de deadline de qualquer instancia esporadica pendente na fila
+bool Tarefa::verificarDeadlinesEsporadicas(int tickAtual)
+{
+	if (periodicidade != TipoTarefa::ESPORADICA || prazo <= 0)
+		return false;
+
+	bool estourouAlguma = false;
+	for (auto& inst : snapshot.filaInstanciasEsporadicas)
+	{
+		if (!inst.deadlinePerdida && inst.tempoRestante > 0 && tickAtual >= inst.proximoDeadline)
+		{
+			inst.deadlinePerdida = true;
+			estourouAlguma = true;
+		}
+	}
+	return estourouAlguma;
+}
