@@ -161,7 +161,6 @@ Tarefa::~Tarefa()
 }
 
 //reseta os atributos dinamicos
-//reseta os atributos dinamicos
 void Tarefa::resetaTarefa()
 {
 	snapshot.tempoRestante = duracao;
@@ -373,6 +372,11 @@ void Tarefa::verificarChegadasEsporadicas(int tickAtual)
 	if (periodicidade != TipoTarefa::ESPORADICA)
 		return;
 
+	// Colocamos a condicao "<= tickAtual" apesar de ser quando chega exatamente no tickAtual
+	// Se uma tarefa esporadica for adicionada no meio da simulacao com instantes anteriores ao tick
+	// Precisamos colocar todos os instantes de ativação anteriores ao tick atual
+	// Nos demais casos, funciona do mesmo jeito que "== tickAtual" porque
+	// Se o ingresso + instante esporadico for maior que o tickAtual da falso
 	while (restaInstantes() && (ingresso + instantesEsporadicos[snapshot.indiceEventoEsporadico]) <= tickAtual)
 	{
 		int lib = ingresso + getProximoInstanteEsporadico();
