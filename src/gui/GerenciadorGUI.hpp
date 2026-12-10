@@ -279,15 +279,23 @@ public:
 				}
 				else
 				{
-					notificarEErro("Linha " + std::to_string(numeroLinha) + ": Algoritmo desconhecido: '" + tokens[0] + "'. Esperado 'RM' ou 'EDF'.");
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + ": Algoritmo desconhecido: '" + tokens[0] + "'. Ajustado para 'RM'.");
+					configuracao.algoritmo = TipoAlgoritmo::RATE_MONOTONIC;
 				}
 
 				configuracao.quantum = stringParaIntSegura(tokens[1], numeroLinha, "quantum");
+				if (configuracao.quantum < 1)
+				{
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + ": Quantum invalido (" + std::to_string(configuracao.quantum) + "). Ajustado para 1.");
+					configuracao.quantum = 1;
+				}
+
 				configuracao.quantidadeCPUs = stringParaIntSegura(tokens[2], numeroLinha, "quantidadeCPUs");
 
 				if (configuracao.quantidadeCPUs < 1)
 				{
-					notificarEErro("Linha " + std::to_string(numeroLinha) + ": A quantidade de CPUs deve ser maior ou igual a 1. Valor informado: " + std::to_string(configuracao.quantidadeCPUs));
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + ": A quantidade de CPUs deve ser maior ou igual a 1. Valor informado (" + std::to_string(configuracao.quantidadeCPUs) + ") ajustado para 1.");
+					configuracao.quantidadeCPUs = 1;
 				}
 
 				cabecalhoLido = true;
@@ -296,7 +304,8 @@ public:
 			{
 				if (tokens.size() < 6)
 				{
-					notificarEErro("Linha " + std::to_string(numeroLinha) + ": Tarefa invalida. Esperados pelo menos 6 campos (id;cor;ingresso;duracao;periodo;prazo). Encontrados: " + std::to_string(tokens.size()));
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + ": Tarefa invalida. Esperados pelo menos 6 campos (id;cor;ingresso;duracao;periodo;prazo). Linha ignorada.");
+					continue;
 				}
 
 				// Pega as informacoes de verdade aqui e transforma em int antes obviamente
@@ -309,9 +318,60 @@ public:
 				int periodo = stringParaIntSegura(tokens[4], numeroLinha, "periodo");
 
 				int prazo = stringParaIntSegura(tokens[5], numeroLinha, "prazo");
-				
+
+				// Correcoes semanticas com registro de ERRO sem abortar a leitura do arquivo
+				if (ingresso < 0)
+				{
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Ingresso negativo (" + std::to_string(ingresso) + "). Ajustado para 0.");
+					ingresso = 0;
+				}
+
+				if (duracao <= 0)
+				{
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Duracao invalida (" + std::to_string(duracao) + "). Ajustada para 1.");
+					duracao = 1;
+				}
+
+				if (periodo > 0)
+				{
+					if (duracao > periodo)
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Duracao (" + std::to_string(duracao) + ") maior que o Periodo (" + std::to_string(periodo) + "). Duracao ajustada para " + std::to_string(periodo) + ".");
+						duracao = periodo;
+					}
+
+					if (prazo <= 0)
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Prazo invalido (" + std::to_string(prazo) + "). Ajustado para " + std::to_string(periodo) + ".");
+						prazo = periodo;
+					}
+					else if (prazo < duracao)
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Prazo (" + std::to_string(prazo) + ") menor que duracao (" + std::to_string(duracao) + "). Ajustado para " + std::to_string(duracao) + ".");
+						prazo = duracao;
+					}
+					else if (prazo > periodo)
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Prazo (" + std::to_string(prazo) + ") maior que o Periodo (" + std::to_string(periodo) + "). Ajustado para " + std::to_string(periodo) + ".");
+						prazo = periodo;
+					}
+				}
+				else
+				{
+					if (prazo < 0)
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Prazo negativo (" + std::to_string(prazo) + "). Ajustado para 0.");
+						prazo = 0;
+					}
+					else if (prazo > 0 && prazo < duracao)
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Prazo (" + std::to_string(prazo) + ") menor que duracao (" + std::to_string(duracao) + "). Ajustado para " + std::to_string(duracao) + ".");
+						prazo = duracao;
+					}
+				}
+
 				std::vector<int> instantesEsporadicos;
-				if (tokens.size() >= 7)
+				if (tokens.size() >= 7 && !aparar(tokens[6]).empty())
 				{
 					std::vector<std::string> instantesString = dividirPorLimitador(tokens[6], ',');
 
@@ -323,39 +383,56 @@ public:
 					std::vector<std::string>::const_iterator it = instantesString.begin();
 					while (it != instantesString.end())
 					{
-
-						int inster = stringParaIntSegura(*it, numeroLinha, "instantes esporadicos");
-						if (inster < 0)
-							notificarEErro("Linha " + std::to_string(numeroLinha) + ": Instante negativo (" + *it + ").Valores menores que zero sao erros no arquivo.");
-						else
-							instantesEsporadicos.push_back(inster);
+						if (!aparar(*it).empty())
+						{
+							int inster = stringParaIntSegura(*it, numeroLinha, "instantes esporadicos");
+							if (inster < 0)
+							{
+								GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Instante negativo (" + *it + "). Ajustado para 0.");
+								instantesEsporadicos.push_back(0);
+							}
+							else
+							{
+								instantesEsporadicos.push_back(inster);
+							}
+						}
 
 						++it;
 					}
 
 					if (instantesEsporadicos.size() > 100)
 					{
-						notificarEErro("Linha " + std::to_string(numeroLinha) + ": Tarefa '" + id + "' excedeu o limite maximo de 100 instantes esporadicos (" + std::to_string(instantesEsporadicos.size()) + " informados).");
-					}
-				}
-				std::sort(instantesEsporadicos.begin(), instantesEsporadicos.end());
-				
-				bool tarefaProibida = false;
-				for (int i = 0; i + 1 < instantesEsporadicos.size(); i++)
-				{
-					if (instantesEsporadicos[i + 1] - instantesEsporadicos[i] < fabs(periodo))
-					{
-						notificarEErro("Linha " + std::to_string(numeroLinha) + ": Intervalo entre instantes invalidos! (" + std::to_string(instantesEsporadicos[i]) + " e " + std::to_string(instantesEsporadicos[i+1]) + "). Intervalo menor que o minimo determinado pelo periodo. Insercao de tarefa abortada!!");
-						tarefaProibida = true;
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + ": Tarefa '" + id + "' excedeu o limite maximo de 100 instantes esporadicos (" + std::to_string(instantesEsporadicos.size()) + " informados). Mantidos apenas os 100 primeiros.");
+						instantesEsporadicos.resize(100);
 					}
 				}
 
-				if (!tarefaProibida)
+				if (periodo < 0)
 				{
-					Tarefa tarefa(id, duracao, periodo, prazo, ingresso, 0, cor, instantesEsporadicos);
-					configuracao.tarefas.push_back(tarefa);
+					if (instantesEsporadicos.empty())
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Tarefa esporadica sem instantes definidos. Ajustado para instante 0.");
+						instantesEsporadicos.push_back(0);
+					}
+
+					std::sort(instantesEsporadicos.begin(), instantesEsporadicos.end());
+					int periodoMinimo = std::abs(periodo);
+
+					for (size_t i = 0; i + 1 < instantesEsporadicos.size(); i++)
+					{
+						if (instantesEsporadicos[i + 1] - instantesEsporadicos[i] < periodoMinimo)
+						{
+							int instanteCorrigido = instantesEsporadicos[i] + periodoMinimo;
+							GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO, "[Leitor] Linha " + std::to_string(numeroLinha) + " (" + id + "): Intervalo entre instantes invalidos (" + std::to_string(instantesEsporadicos[i]) + " e " + std::to_string(instantesEsporadicos[i + 1]) + ") menor que o periodo minimo (" + std::to_string(periodoMinimo) + "). Instante ajustado para " + std::to_string(instanteCorrigido) + ".");
+							instantesEsporadicos[i + 1] = instanteCorrigido;
+						}
+					}
 				}
+
+				Tarefa tarefa(id, duracao, periodo, prazo, ingresso, 0, cor, instantesEsporadicos);
+				configuracao.tarefas.push_back(tarefa);
 			}
+
 		}
 
 		if (!cabecalhoLido || configuracao.tarefas.empty())
@@ -380,8 +457,29 @@ public:
 		std::vector<std::string>::const_iterator it = vetorEntrada.begin();
 		while (it != vetorEntrada.end())
 		{
-			int inster = stringParaIntSegura(*it, -1, "instantes esporadicos");
-			vetorSaida.push_back(inster);
+			std::string itemLimpo = aparar(*it);
+			if (!itemLimpo.empty())
+			{
+				try
+				{
+					size_t pos = 0;
+					int inster = std::stoi(itemLimpo, &pos);
+					if (pos != itemLimpo.length())
+					{
+						GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO,
+							"Tarefa " + idTarefa + ": Instante esporadico invalido ('" + itemLimpo + "'). Ignorado.");
+					}
+					else
+					{
+						vetorSaida.push_back(inster);
+					}
+				}
+				catch (const std::exception&)
+				{
+					GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO,
+						"Tarefa " + idTarefa + ": Instante esporadico invalido ('" + itemLimpo + "'). Ignorado.");
+				}
+			}
 
 			++it;
 		}
@@ -389,7 +487,7 @@ public:
 
 		if (vetorSaida.size() > 100)
 		{
-			GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::AVISO,
+			GerenciadorGUI::registrarLog(GerenciadorGUI::TipoLog::ERRO,
 				"Tarefa " + idTarefa + ": Limite maximo de 100 instantes esporadicos excedido (" + std::to_string(vetorSaida.size()) + "). Apenas os 100 primeiros serao considerados.");
 			vetorSaida.resize(100);
 		}

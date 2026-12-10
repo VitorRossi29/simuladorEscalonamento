@@ -456,6 +456,7 @@ void GerenciadorGUI::renderizar()
 }
 
 // Carrega o arquivo colocado pelo usuario no PainelConfiguracao
+// Carrega o arquivo colocado pelo usuario no PainelConfiguracao
 void GerenciadorGUI::carregarArquivoEncontrado()
 {
 	std::vector<TarefaGUI> backupTarefasGUI = m_tarefas;
@@ -463,7 +464,10 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 	int backupCPUs = m_quantidadeCPUs;
 	int backupQuantum = m_quantum;
 	std::string backupAlgoritmo = m_algoritmo;
+	std::string backupAlgoritmoStr = m_algoritmoAnteriorString;
 	int backupAlgoritmoSel = m_algoritmoSelecionado;
+	int backupTickAtual = m_tickAtual;
+	ModoFonteDados backupFonte = fonteDados;
 
 	// Try catch pra impedir que um erro de leitura estrague tudo
 	try
@@ -505,6 +509,7 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 			m_algoritmoSelecionado = 2;
 		}
 		m_algoritmoAnterior = m_algoritmoSelecionado;
+		m_algoritmoAnteriorString = m_algoritmo;
 
 		// Limpa os vetores de tarefas da interface grafica e do motor interno 
 		m_tarefas.clear();
@@ -551,9 +556,36 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 		m_motor->setQuantidadeCPUs(m_quantidadeCPUs);
 		m_motor->setQuantum(m_quantum);
 
-		if (!m_motor->verificaEscalabilidade(config.tarefas))
+		// Valida atributos individuais das tarefas (corrigindo sem abortar) antes do teste de escalonabilidade
+		for (size_t i = 0; i < m_tarefas.size(); i++)
 		{
-			notificarEErro("O conjunto de tarefas do arquivo '" + caminhoArquivo + "' nao eh escalonavel.");
+			validarTarefa(m_tarefas[i], "Arquivo");
+		}
+
+		// Reconstroi o vetor de tarefas candidatas ja corrigidas para o teste de escalonabilidade
+		std::vector<Tarefa> tarefasCandidatas;
+		for (size_t i = 0; i < m_tarefas.size(); i++)
+		{
+			const TarefaGUI& tGUI = m_tarefas[i];
+			if (tGUI.periodo >= 0)
+			{
+				Tarefa tCand(tGUI.id, tGUI.duracao, tGUI.periodo, tGUI.prazo, tGUI.ingresso, tGUI.prioridade, tGUI.cor);
+				tCand.setEstado(tGUI.estado);
+				tarefasCandidatas.push_back(tCand);
+			}
+			else
+			{
+				std::vector<int> instantesEsp = leitor.criarVetorInstantes(tGUI.stringInstantes, tGUI.id);
+				Tarefa tCand(tGUI.id, tGUI.duracao, tGUI.periodo, tGUI.prazo, tGUI.ingresso, tGUI.prioridade, tGUI.cor, instantesEsp);
+				tCand.setEstado(tGUI.estado);
+				tarefasCandidatas.push_back(tCand);
+			}
+		}
+
+		// Requisito 3: descarta o conjunto caso nao seja escalonavel
+		if (!m_motor->verificaEscalabilidade(tarefasCandidatas))
+		{
+			notificarEErro("O conjunto de tarefas do arquivo '" + caminhoArquivo + "' nao eh escalonavel (ou falta servidor para tarefas aperiodicas/esporadicas). Conjunto descartado.");
 		}
 		else
 		{
@@ -569,13 +601,17 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 	}
 	catch (const std::exception& e)
 	{
-		// Restaura o estado anterior para nao apagar a tela caso o arquivo seja invalido
+		// Restaura o estado anterior para nao apagar a tela caso o arquivo seja invalido ou nao escalonavel
 		m_tarefas = backupTarefasGUI;
+		m_tickAtual = backupTickAtual;
+		fonteDados = backupFonte;
+		m_fonteDadosAnterior = backupFonte;
 		m_quantidadeCPUs = backupCPUs;
 		m_quantidadeCPUsAnterior = backupCPUs;
 		m_quantum = backupQuantum;
 		m_quantumAnterior = backupQuantum;
 		m_algoritmo = backupAlgoritmo;
+		m_algoritmoAnteriorString = backupAlgoritmoStr;
 		m_algoritmoSelecionado = backupAlgoritmoSel;
 		m_algoritmoAnterior = backupAlgoritmoSel;
 
@@ -586,6 +622,10 @@ void GerenciadorGUI::carregarArquivoEncontrado()
 			{
 				m_motor->addTarefa(t);
 			}
+			if (m_algoritmo == "RM")
+				m_motor->setAlgoritmo(TipoAlgoritmo::RATE_MONOTONIC);
+			else if (m_algoritmo == "EDF")
+				m_motor->setAlgoritmo(TipoAlgoritmo::EARLIEST_DEADLINE_FIRST);
 			m_motor->setQuantidadeCPUs(m_quantidadeCPUs);
 			m_motor->setQuantum(m_quantum);
 		}
@@ -1429,9 +1469,23 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 		if (instantes.empty())
 		{
 			// Verificacao da existencia dos instantes
-			notificarEErro(origem + " - Tarefa " + t.id + ": Tarefa esporadica precisa ter pelo menos um instante.");
+			registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Tarefa esporadica precisa ter pelo menos um instante. Ajustado para instante 0.");
+			instantes.push_back(0);
 			teveCorrecao = true;
 		}
+
+		for (size_t i = 0; i < instantes.size(); i++)
+		{
+			// Verificacao da positividade dos instantes
+			if (instantes[i] < 0)
+			{
+				registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Instante (" + std::to_string(instantes[i]) + ") nao pode ser negativo. Ajustado para 0.");
+				instantes[i] = 0;
+				teveCorrecao = true;
+			}
+		}
+
+		std::sort(instantes.begin(), instantes.end());
 
 		// Mantem no maximo 100 instantes validados
 		if (instantes.size() > 100)
@@ -1440,7 +1494,22 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 			teveCorrecao = true;
 		}
 
-		// Atualiza a string da GUI caso tenha sido truncada em 100 instantes
+		int periodoMinimo = std::abs(t.periodo);
+		for (size_t i = 0; i + 1 < instantes.size(); i++)
+		{
+			// Verificacao do intervalo minimo entre os instantes
+			if (instantes[i + 1] - instantes[i] < periodoMinimo)
+			{
+				int instanteCorrigido = instantes[i] + periodoMinimo;
+				registrarLog(TipoLog::ERRO, origem + " - Tarefa " + t.id + ": Intervalo entre instantes (" +
+					std::to_string(instantes[i]) + " e " + std::to_string(instantes[i + 1]) +
+					") menor que o periodo minimo (" + std::to_string(periodoMinimo) + "). Instante ajustado para " + std::to_string(instanteCorrigido) + ".");
+				instantes[i + 1] = instanteCorrigido;
+				teveCorrecao = true;
+			}
+		}
+
+		// Atualiza a string da GUI com os instantes validados/corrigidos
 		std::string instantesLimitados;
 		for (size_t i = 0; i < instantes.size(); i++)
 		{
@@ -1448,24 +1517,6 @@ bool GerenciadorGUI::validarTarefa(TarefaGUI& t, const std::string& origem)
 			instantesLimitados += std::to_string(instantes[i]);
 		}
 		t.stringInstantes = instantesLimitados;
-
-		for (size_t i = 0; i + 1 < instantes.size(); i++)
-		{
-			// Verificacao da positividade dos instantes
-			if (instantes[i] < 0)
-			{
-				notificarEErro(origem + " - Tarefa " + t.id + ": Instante (" + std::to_string(instantes[i]) + ") nao pode ser negativo.");
-				teveCorrecao = true;
-			}
-			// Verificacao do intervalo minimo entre os instantes
-			if (instantes[i + 1] - instantes[i] < std::abs(t.periodo))
-			{
-				notificarEErro(origem + " - Tarefa " + t.id + ": Intervalo entre instantes (" +
-					std::to_string(instantes[i]) + " e " + std::to_string(instantes[i + 1]) +
-					") menor que o periodo minimo (" + std::to_string(std::abs(t.periodo)) + ").");
-				teveCorrecao = true;
-			}
-		}
 	}
 
 	if (t.periodo > 0 && t.prazo <= 0) // Apenas periodicas exigem prazo > 0
